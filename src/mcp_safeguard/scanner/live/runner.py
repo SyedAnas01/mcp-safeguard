@@ -34,7 +34,6 @@ from .oracles import (
 )
 from .payloads import MARKED_CRED_ENV, Probe, all_probe_generators
 from .resources import run_resource_pass
-from .rugpull import detect_tool_mutation
 from .schema_fuzz import baseline_args, inject, target_fields
 from .stateful import run_stateful_pass
 
@@ -64,7 +63,6 @@ _SEVERITY = {
     BugClass.ANNOTATION_MISLABEL: "high",
     BugClass.INSECURE_DESERIALIZATION: "critical",
     BugClass.ARCHIVE_TRAVERSAL: "high",
-    BugClass.TOOL_MUTATION: "high",
     BugClass.RESOURCE_POISONING: "high",
 }
 
@@ -182,11 +180,6 @@ async def _scan(client: LiveMCPClient, canary: CanaryServer) -> LiveScanResult:
     arc_findings, arc_calls = await run_archive_pass(client)
     findings.extend(arc_findings)
     probes_sent += arc_calls
-
-    # Rug-pull: re-enumerate now that the server has been driven and diff against
-    # the definitions we first trusted. A changed description/schema is a swap.
-    after_tools = await client.list_tools()
-    findings.extend(detect_tool_mutation(tools, after_tools))
 
     return LiveScanResult(tools_scanned=len(tools), probes_sent=probes_sent, findings=findings)
 
