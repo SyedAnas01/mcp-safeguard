@@ -35,6 +35,8 @@ class BugClass(str, Enum):
     # Server-side evaluation of attacker content: template/expression + XML.
     TEMPLATE_INJECTION = "template_injection"
     XXE = "xxe"
+    # Advertised safety annotation contradicts what the tool actually does.
+    ANNOTATION_MISLABEL = "annotation_mislabel"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.

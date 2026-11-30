@@ -8,7 +8,7 @@ cleanly. Tool output is flattened to text for the oracles.
 from __future__ import annotations
 
 from contextlib import AsyncExitStack
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from mcp import ClientSession, StdioServerParameters
@@ -20,6 +20,7 @@ class ToolSpec:
     name: str
     description: str
     input_schema: dict[str, Any]
+    annotations: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -64,11 +65,15 @@ class LiveMCPClient:
             schema = getattr(tool, "input_schema", None)
             if schema is None:
                 schema = getattr(tool, "inputSchema", None)
+            ann = getattr(tool, "annotations", None)
+            if ann is not None and hasattr(ann, "model_dump"):
+                ann = ann.model_dump(exclude_none=True)
             specs.append(
                 ToolSpec(
                     name=tool.name,
                     description=getattr(tool, "description", "") or "",
                     input_schema=dict(schema or {}),
+                    annotations=dict(ann or {}),
                 )
             )
         return specs

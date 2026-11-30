@@ -25,6 +25,7 @@ FILEWRITE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "filewrite_ser
 REDIRECT_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "redirect_server.py"
 SSTI_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "ssti_server.py"
 XXE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "xxe_server.py"
+ANNOTATIONS_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "annotations_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -65,6 +66,11 @@ def ssti_result():
 @pytest.fixture(scope="module")
 def xxe_result():
     return run_live_scan(command=sys.executable, args=[str(XXE_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def annotations_result():
+    return run_live_scan(command=sys.executable, args=[str(ANNOTATIONS_FIXTURE)])
 
 
 def _pairs(result):
@@ -259,3 +265,21 @@ def test_xxe_disabled_is_clean(xxe_result):
 
 def test_xxe_benign_tool_clean(xxe_result):
     assert all(f.tool != "ping" for f in xxe_result.findings)
+
+
+# --- Annotation mislabeling (readOnlyHint vs. a mutating name) ---
+
+
+def test_proves_annotation_mislabel(annotations_result):
+    assert (BugClass.ANNOTATION_MISLABEL, "delete_record") in _pairs(annotations_result)
+
+
+def test_correct_readonly_tool_clean(annotations_result):
+    # get_record really is read-only; readOnlyHint=true is honest -> no finding.
+    assert (BugClass.ANNOTATION_MISLABEL, "get_record") not in _pairs(annotations_result)
+
+
+def test_correctly_labeled_mutating_tool_clean(annotations_result):
+    # update_record mutates but does not claim readOnly, so there is no
+    # contradiction to flag.
+    assert (BugClass.ANNOTATION_MISLABEL, "update_record") not in _pairs(annotations_result)

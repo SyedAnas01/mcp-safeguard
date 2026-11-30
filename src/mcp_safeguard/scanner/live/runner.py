@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from .canary import CanaryServer
 from .client import LiveMCPClient
-from .library import jku_probes, scan_tool_poisoning
+from .library import jku_probes, scan_annotation_mislabel, scan_tool_poisoning
 from .filewrite import run_filewrite_pass
 from .oracles import (
     BugClass,
@@ -57,6 +57,7 @@ _SEVERITY = {
     BugClass.SSRF_REDIRECT: "high",
     BugClass.TEMPLATE_INJECTION: "critical",
     BugClass.XXE: "high",
+    BugClass.ANNOTATION_MISLABEL: "high",
 }
 
 
@@ -117,9 +118,11 @@ async def _scan(client: LiveMCPClient, canary: CanaryServer) -> LiveScanResult:
     proven_keys: set[tuple[str, str, BugClass]] = set()
     probes_sent = 0
 
-    # Passive metadata pass (tool poisoning, full-schema + ShareLock cross-tool)
-    # over the real advertised tool definitions -- no calls needed.
+    # Passive metadata pass over the real advertised tool definitions -- no
+    # calls needed: tool poisoning (full-schema + ShareLock) and annotation
+    # mislabeling (a safety hint that contradicts the tool's own name).
     findings.extend(scan_tool_poisoning(tools))
+    findings.extend(scan_annotation_mislabel(tools))
 
     for tool in tools:
         baseline = baseline_args(tool.input_schema)
