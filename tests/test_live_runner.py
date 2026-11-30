@@ -27,6 +27,7 @@ SSTI_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "ssti_server.py"
 XXE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "xxe_server.py"
 ANNOTATIONS_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "annotations_server.py"
 DESER_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "deser_server.py"
+EXTRACT_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "extract_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -77,6 +78,11 @@ def annotations_result():
 @pytest.fixture(scope="module")
 def deser_result():
     return run_live_scan(command=sys.executable, args=[str(DESER_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def extract_result():
+    return run_live_scan(command=sys.executable, args=[str(EXTRACT_FIXTURE)])
 
 
 def _pairs(result):
@@ -316,3 +322,23 @@ def test_json_load_is_clean(deser_result):
 
 def test_deser_benign_tool_clean(deser_result):
     assert all(f.tool != "ping" for f in deser_result.findings)
+
+
+# --- Archive-extraction traversal (zip-slip / tar-slip) ---
+
+
+def test_proves_tar_slip(extract_result):
+    assert (BugClass.ARCHIVE_TRAVERSAL, "extract_tar") in _pairs(extract_result)
+
+
+def test_proves_zip_slip(extract_result):
+    assert (BugClass.ARCHIVE_TRAVERSAL, "extract_zip") in _pairs(extract_result)
+
+
+def test_safe_extractor_is_clean(extract_result):
+    # extract_safe resolves each member and refuses anything outside dest.
+    assert (BugClass.ARCHIVE_TRAVERSAL, "extract_safe") not in _pairs(extract_result)
+
+
+def test_archive_benign_tool_clean(extract_result):
+    assert all(f.tool != "ping" for f in extract_result.findings)

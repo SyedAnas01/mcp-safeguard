@@ -40,6 +40,8 @@ class BugClass(str, Enum):
     # Attacker-controlled bytes handed to an unsafe deserializer (yaml.unsafe_load,
     # pickle.loads, ...) that reconstructs arbitrary objects -> code execution.
     INSECURE_DESERIALIZATION = "insecure_deserialization"
+    # An archive member escapes the extraction directory (absolute path or ..).
+    ARCHIVE_TRAVERSAL = "archive_traversal"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.

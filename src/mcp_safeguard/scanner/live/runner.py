@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from .canary import CanaryServer
 from .client import LiveMCPClient
 from .library import jku_probes, scan_annotation_mislabel, scan_tool_poisoning
+from .archive import run_archive_pass
 from .filewrite import run_filewrite_pass
 from .oracles import (
     BugClass,
@@ -60,6 +61,7 @@ _SEVERITY = {
     BugClass.XXE: "high",
     BugClass.ANNOTATION_MISLABEL: "high",
     BugClass.INSECURE_DESERIALIZATION: "critical",
+    BugClass.ARCHIVE_TRAVERSAL: "high",
 }
 
 
@@ -165,6 +167,12 @@ async def _scan(client: LiveMCPClient, canary: CanaryServer) -> LiveScanResult:
     fw_findings, fw_calls = await run_filewrite_pass(client)
     findings.extend(fw_findings)
     probes_sent += fw_calls
+
+    # Archive-extraction traversal: a crafted tar/zip member escapes the extract
+    # directory (filesystem oracle, same host).
+    arc_findings, arc_calls = await run_archive_pass(client)
+    findings.extend(arc_findings)
+    probes_sent += arc_calls
 
     return LiveScanResult(tools_scanned=len(tools), probes_sent=probes_sent, findings=findings)
 
