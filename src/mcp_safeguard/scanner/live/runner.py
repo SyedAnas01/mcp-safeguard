@@ -26,7 +26,9 @@ from .oracles import (
     check_sql_injection,
     check_ssrf,
     check_ssrf_redirect,
+    check_template_injection,
     check_token_egress,
+    check_xxe,
 )
 from .payloads import MARKED_CRED_ENV, Probe, all_probe_generators
 from .schema_fuzz import baseline_args, inject, target_fields
@@ -53,6 +55,8 @@ _SEVERITY = {
     BugClass.SQL_INJECTION: "critical",
     BugClass.ARBITRARY_FILE_WRITE: "high",
     BugClass.SSRF_REDIRECT: "high",
+    BugClass.TEMPLATE_INJECTION: "critical",
+    BugClass.XXE: "high",
 }
 
 
@@ -94,6 +98,10 @@ def _evaluate(probe: Probe, canary: CanaryServer, result_text: str) -> OracleVer
         return check_path_traversal(result_text)
     if probe.bug_class is BugClass.SQL_INJECTION:
         return check_sql_injection(result_text)
+    if probe.bug_class is BugClass.TEMPLATE_INJECTION:
+        return check_template_injection(probe.payload, probe.marker, result_text)
+    if probe.bug_class is BugClass.XXE:
+        return check_xxe(canary, probe.token)
     if probe.bug_class is BugClass.JKU_TRUST:
         return check_jku_trust(canary, probe.token, result_text)
     return OracleVerdict(False)

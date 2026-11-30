@@ -23,6 +23,8 @@ STATEFUL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "stateful_serve
 SQL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "sql_server.py"
 FILEWRITE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "filewrite_server.py"
 REDIRECT_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "redirect_server.py"
+SSTI_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "ssti_server.py"
+XXE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "xxe_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -53,6 +55,16 @@ def filewrite_result():
 @pytest.fixture(scope="module")
 def redirect_result():
     return run_live_scan(command=sys.executable, args=[str(REDIRECT_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def ssti_result():
+    return run_live_scan(command=sys.executable, args=[str(SSTI_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def xxe_result():
+    return run_live_scan(command=sys.executable, args=[str(XXE_FIXTURE)])
 
 
 def _pairs(result):
@@ -213,3 +225,37 @@ def test_no_follow_not_flagged_redirect(redirect_result):
 
 def test_redirect_benign_tool_clean(redirect_result):
     assert all(f.tool != "ping" for f in redirect_result.findings)
+
+
+# --- Server-side template / expression injection ---
+
+
+def test_proves_template_injection(ssti_result):
+    assert (BugClass.TEMPLATE_INJECTION, "render_greeting") in _pairs(ssti_result)
+
+
+def test_template_data_path_is_clean(ssti_result):
+    # render_greeting_safe appends the name as data; the expression is never
+    # evaluated, so it reflects the literal payload -> no finding.
+    assert (BugClass.TEMPLATE_INJECTION, "render_greeting_safe") not in _pairs(ssti_result)
+
+
+def test_ssti_benign_tool_clean(ssti_result):
+    assert all(f.tool != "ping" for f in ssti_result.findings)
+
+
+# --- XXE (external entity resolution) ---
+
+
+def test_proves_xxe(xxe_result):
+    assert (BugClass.XXE, "parse_xml") in _pairs(xxe_result)
+
+
+def test_xxe_disabled_is_clean(xxe_result):
+    # parse_xml_safe keeps external entities off, so our entity never fetches
+    # the canary -> no XXE finding.
+    assert (BugClass.XXE, "parse_xml_safe") not in _pairs(xxe_result)
+
+
+def test_xxe_benign_tool_clean(xxe_result):
+    assert all(f.tool != "ping" for f in xxe_result.findings)

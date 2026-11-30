@@ -32,6 +32,9 @@ class BugClass(str, Enum):
     ARBITRARY_FILE_WRITE = "arbitrary_file_write"
     # SSRF that survives an input-only allowlist by bouncing through a redirect.
     SSRF_REDIRECT = "ssrf_redirect"
+    # Server-side evaluation of attacker content: template/expression + XML.
+    TEMPLATE_INJECTION = "template_injection"
+    XXE = "xxe"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.
@@ -132,6 +135,28 @@ def check_ssrf_redirect(canary, inner_token: str) -> OracleVerdict:  # noqa: ANN
         return OracleVerdict(
             True,
             "server followed a redirect to a second host (allowlist-on-input SSRF bypass / rebind class)",
+        )
+    return OracleVerdict(False)
+
+
+def check_template_injection(payload: str, marker: str, result_text: str) -> OracleVerdict:
+    # The payload is an arithmetic expression in template delimiters whose
+    # product is a distinctive number. If that product appears while the literal
+    # delimiter syntax does not, the server evaluated it -- it didn't echo it.
+    text = result_text or ""
+    if marker and marker in text and payload and payload not in text:
+        return OracleVerdict(
+            True,
+            f"template expression evaluated to {marker} with no literal delimiters left (server-side template/expression injection)",
+        )
+    return OracleVerdict(False)
+
+
+def check_xxe(canary, token: str) -> OracleVerdict:  # noqa: ANN001
+    for h in canary.hits_for(token):
+        return OracleVerdict(
+            True,
+            f"XML parser resolved an attacker-declared external entity to our host ({h.method} {h.path}) -- XXE",
         )
     return OracleVerdict(False)
 
