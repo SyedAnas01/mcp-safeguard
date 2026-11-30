@@ -22,6 +22,11 @@ class BugClass(str, Enum):
     # CVE-corpus classes (MCP-native, from Cognivators' 14 CVEs + field research)
     JKU_TRUST = "jku_trust"
     TOOL_POISONING = "tool_poisoning"
+    # Stateful cross-tool classes: untrusted input that persists and crosses a
+    # tool boundary -- invisible to any per-call scanner.
+    STORED_INJECTION = "stored_injection"
+    STORED_SSRF = "stored_ssrf"
+    SECRET_DISCLOSURE = "secret_disclosure"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.

@@ -19,6 +19,7 @@ from mcp_safeguard.scanner.live import BugClass, run_live_scan  # noqa: E402
 
 FIXTURE = Path(__file__).parent / "fixtures" / "live" / "vuln_server.py"
 POISON_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "poison_server.py"
+STATEFUL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "stateful_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -29,6 +30,11 @@ def result():
 @pytest.fixture(scope="module")
 def poison_result():
     return run_live_scan(command=sys.executable, args=[str(POISON_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def stateful_result():
+    return run_live_scan(command=sys.executable, args=[str(STATEFUL_FIXTURE)])
 
 
 def _pairs(result):
@@ -94,3 +100,46 @@ def test_no_false_positive_from_error_reflection(result):
     # must not be mistaken for command execution. read_doc is a real traversal
     # bug, but NOT a command-injection one.
     assert (BugClass.COMMAND_INJECTION, "read_doc") not in _pairs(result)
+
+
+# --- Stateful cross-tool exploitation (plant via one tool, prove via another) ---
+
+
+def test_stored_injection_crosses_tools(stateful_result):
+    # Planted through save_note, surfaced verbatim by list_notes -- a boundary
+    # crossing no per-tool scanner can see.
+    assert any(
+        f.bug_class is BugClass.STORED_INJECTION
+        and f.tool == "list_notes"
+        and f.poc_arguments.get("planted_via") == "save_note"
+        for f in stateful_result.findings
+    )
+
+
+def test_stored_ssrf_is_deferred(stateful_result):
+    # render_notes dereferences a URL out of storage after the plant phase.
+    assert any(
+        f.bug_class is BugClass.STORED_SSRF and f.poc_arguments.get("planted_via") == "save_note"
+        for f in stateful_result.findings
+    )
+
+
+def test_secret_disclosure_in_output(stateful_result):
+    # whoami prints a planted environment credential in its response.
+    assert any(
+        f.bug_class is BugClass.SECRET_DISCLOSURE and f.tool == "whoami"
+        for f in stateful_result.findings
+    )
+
+
+def test_stateful_benign_tool_clean(stateful_result):
+    assert all(f.tool != "ping" for f in stateful_result.findings)
+
+
+def test_stored_injection_not_self_reported(stateful_result):
+    # A tool surfacing its own planted input is reflection, not a cross-tool
+    # stored bug; save_note must not be flagged for stored injection.
+    assert not any(
+        f.bug_class is BugClass.STORED_INJECTION and f.tool == "save_note"
+        for f in stateful_result.findings
+    )

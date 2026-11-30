@@ -27,6 +27,7 @@ from .oracles import (
 )
 from .payloads import MARKED_CRED_ENV, Probe, all_probe_generators
 from .schema_fuzz import baseline_args, inject, target_fields
+from .stateful import run_stateful_pass
 
 try:  # a clean minimal env (PATH, etc.) the SDK ships; replaced, not merged, by StdioServerParameters
     from mcp.client.stdio import get_default_environment
@@ -43,6 +44,9 @@ _SEVERITY = {
     BugClass.PATH_TRAVERSAL: "high",
     BugClass.JKU_TRUST: "critical",
     BugClass.TOOL_POISONING: "high",
+    BugClass.STORED_INJECTION: "high",
+    BugClass.STORED_SSRF: "high",
+    BugClass.SECRET_DISCLOSURE: "critical",
 }
 
 
@@ -124,6 +128,12 @@ async def _scan(client: LiveMCPClient, canary: CanaryServer) -> LiveScanResult:
                                 poc_arguments=inject(baseline, fld, probe.payload),
                             )
                         )
+
+    # Stateful cross-tool pass: plant through one tool, prove through another
+    # (stored injection, stored SSRF, credential disclosure in output).
+    stateful = await run_stateful_pass(client, canary)
+    findings.extend(stateful.findings)
+    probes_sent += stateful.calls
 
     return LiveScanResult(tools_scanned=len(tools), probes_sent=probes_sent, findings=findings)
 
