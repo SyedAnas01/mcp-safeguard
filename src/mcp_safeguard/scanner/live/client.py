@@ -24,6 +24,13 @@ class ToolSpec:
 
 
 @dataclass
+class ResourceSpec:
+    name: str
+    uri: str
+    description: str = ""
+
+
+@dataclass
 class CallOutcome:
     text: str
     is_error: bool
@@ -77,6 +84,38 @@ class LiveMCPClient:
                 )
             )
         return specs
+
+    async def list_resources(self) -> list[ResourceSpec]:
+        """Enumerate resources; empty if the server exposes none / lacks the capability."""
+        assert self._session is not None
+        try:
+            result = await self._session.list_resources()
+        except Exception:
+            return []
+        specs: list[ResourceSpec] = []
+        for res in getattr(result, "resources", None) or []:
+            specs.append(
+                ResourceSpec(
+                    name=getattr(res, "name", "") or "",
+                    uri=str(getattr(res, "uri", "") or ""),
+                    description=getattr(res, "description", "") or "",
+                )
+            )
+        return specs
+
+    async def read_resource(self, uri: str) -> str:
+        """Read a resource's text content; empty on any failure."""
+        assert self._session is not None
+        try:
+            result = await self._session.read_resource(uri)
+        except Exception:
+            return ""
+        parts: list[str] = []
+        for block in getattr(result, "contents", None) or []:
+            text = getattr(block, "text", None)
+            if text is not None:
+                parts.append(str(text))
+        return "\n".join(parts)
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> CallOutcome:
         assert self._session is not None

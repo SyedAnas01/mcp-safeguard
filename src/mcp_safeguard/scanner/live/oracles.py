@@ -44,6 +44,8 @@ class BugClass(str, Enum):
     ARCHIVE_TRAVERSAL = "archive_traversal"
     # A tool's advertised definition changes after the client approved it (rug-pull).
     TOOL_MUTATION = "tool_mutation"
+    # Injection directives delivered through the MCP resource surface (not tools).
+    RESOURCE_POISONING = "resource_poisoning"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.

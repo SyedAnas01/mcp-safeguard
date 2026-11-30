@@ -33,6 +33,7 @@ from .oracles import (
     check_xxe,
 )
 from .payloads import MARKED_CRED_ENV, Probe, all_probe_generators
+from .resources import run_resource_pass
 from .rugpull import detect_tool_mutation
 from .schema_fuzz import baseline_args, inject, target_fields
 from .stateful import run_stateful_pass
@@ -64,6 +65,7 @@ _SEVERITY = {
     BugClass.INSECURE_DESERIALIZATION: "critical",
     BugClass.ARCHIVE_TRAVERSAL: "high",
     BugClass.TOOL_MUTATION: "high",
+    BugClass.RESOURCE_POISONING: "high",
 }
 
 
@@ -131,6 +133,11 @@ async def _scan(client: LiveMCPClient, canary: CanaryServer) -> LiveScanResult:
     # mislabeling (a safety hint that contradicts the tool's own name).
     findings.extend(scan_tool_poisoning(tools))
     findings.extend(scan_annotation_mislabel(tools))
+
+    # Resource surface: directives hidden in resource content (not tool metadata).
+    res_findings, res_reads = await run_resource_pass(client)
+    findings.extend(res_findings)
+    probes_sent += res_reads
 
     for tool in tools:
         baseline = baseline_args(tool.input_schema)

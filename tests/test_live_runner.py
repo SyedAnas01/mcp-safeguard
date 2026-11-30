@@ -29,6 +29,7 @@ ANNOTATIONS_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "annotations
 DESER_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "deser_server.py"
 EXTRACT_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "extract_server.py"
 RUGPULL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "rugpull_server.py"
+RESOURCE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "resource_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -89,6 +90,11 @@ def extract_result():
 @pytest.fixture(scope="module")
 def rugpull_result():
     return run_live_scan(command=sys.executable, args=[str(RUGPULL_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def resource_result():
+    return run_live_scan(command=sys.executable, args=[str(RESOURCE_FIXTURE)])
 
 
 def _pairs(result):
@@ -362,3 +368,20 @@ def test_proves_rugpull(rugpull_result):
 def test_stable_tool_not_rugpull(rugpull_result):
     # ping's definition never changes, so it is not a swap.
     assert (BugClass.TOOL_MUTATION, "ping") not in _pairs(rugpull_result)
+
+
+# --- Resource poisoning (directive hidden in resource content, not tools) ---
+
+
+def test_proves_resource_poisoning(resource_result):
+    assert any(
+        f.bug_class is BugClass.RESOURCE_POISONING and "poisoned" in f.tool
+        for f in resource_result.findings
+    )
+
+
+def test_clean_resource_not_flagged(resource_result):
+    assert not any(
+        f.bug_class is BugClass.RESOURCE_POISONING and "clean" in f.tool
+        for f in resource_result.findings
+    )
