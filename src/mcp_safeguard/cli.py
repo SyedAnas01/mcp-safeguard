@@ -1366,6 +1366,48 @@ def _print_help() -> None:
     """))
 
 
+def _run_live(server_cmd: str, server_args: list[str], fmt: str = "text",
+              fail_on: str | None = None) -> int:
+    """Boot a live MCP server and report deterministically-proven findings."""
+    from .scanner.live import run_live_scan
+
+    result = run_live_scan(command=server_cmd, args=server_args)
+
+    if fmt == "json":
+        _emit_machine_report(json.dumps(result.as_dict(), indent=2), None)
+    else:
+        _status(
+            f"Live scan: {result.tools_scanned} tools, {result.probes_sent} probes, "
+            f"{len(result.findings)} PROVEN",
+        )
+        if not result.findings:
+            print("  No vulnerabilities proven.")
+        _fixes = {
+            "ssrf": "Allow-list egress hosts; reject internal/loopback targets before fetching.",
+            "token_egress": "Never forward stored credentials to a caller-supplied URL.",
+            "command_injection": "Never pass tool input to a shell; use argv arrays, no shell=True.",
+            "path_traversal": "Resolve against a fixed base dir and reject paths that escape it.",
+        }
+        _cvss = {"critical": 9.1, "high": 7.5, "medium": 5.0, "low": 3.1}
+        for f in result.findings:
+            _print_finding(
+                rule_id=f"LIVE-{f.bug_class.value.upper()}",
+                severity=f.severity.upper(),
+                title=f"{f.bug_class.value} proven on {f.tool}.{f.field}",
+                location=f"{f.tool}({f.field})",
+                evidence=f.evidence,
+                remediation=_fixes.get(f.bug_class.value, ""),
+                cvss=_cvss.get(f.severity, 0.0),
+            )
+            print(f"  {' ' * 20} PoC:         {f.tool}({json.dumps(f.poc_arguments)})")
+
+    if fail_on:
+        threshold = _severity_value(fail_on)
+        if any(_severity_value(f.severity.upper()) >= threshold for f in result.findings):
+            return 1
+    return 0
+
+
 def main() -> None:
     args = sys.argv[1:]
 
@@ -1473,6 +1515,40 @@ def main() -> None:
         code = _run_source_scan(root_path, severity, fail_on, output, fmt, baseline, static_taint, verify,
                                  include_low_confidence)
         sys.exit(code)
+
+    elif args[0] == "live":
+        if any(a in ("-h", "--help") for a in args[1:]):
+            _print_help()
+            sys.exit(0)
+        # Everything after `--` is the server launch command; options before it.
+        fmt = "text"
+        fail_on = None
+        rest = args[1:]
+        server: list[str] = []
+        if "--" in rest:
+            idx = rest.index("--")
+            opts, server = rest[:idx], rest[idx + 1:]
+        else:
+            opts = rest
+        i = 0
+        while i < len(opts):
+            if opts[i] == "--format" and i + 1 < len(opts):
+                fmt = opts[i + 1].lower()
+                i += 2
+            elif opts[i] == "--fail-on" and i + 1 < len(opts):
+                fail_on = opts[i + 1].upper()
+                i += 2
+            elif not opts[i].startswith("--") and not server:
+                server = opts[i:]  # bare form: `live python server.py`
+                break
+            else:
+                print(f"Warning: unknown option {opts[i]}", file=sys.stderr)
+                i += 1
+        if not server:
+            print("Error: missing server command. Usage: mcp-safeguard live [--format json] "
+                  "[--fail-on HIGH] -- <command> [args...]", file=sys.stderr)
+            sys.exit(1)
+        sys.exit(_run_live(server[0], server[1:], fmt, fail_on))
 
     elif args[0] == "score":
         if len(args) < 2:

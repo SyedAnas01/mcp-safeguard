@@ -49,6 +49,8 @@ dependencies = [
     "opentelemetry-sdk>=1.20",
     "opentelemetry-exporter-otlp>=1.20",
     "prometheus-client>=0.18",
+    "pyjwt>=2.0",
+    "cryptography>=40",
 ]
 
 [project.optional-dependencies]

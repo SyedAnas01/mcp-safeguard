@@ -1,0 +1,150 @@
+"""Orchestrator: boot -> enumerate -> drive -> prove.
+
+Walks every tool the server exposes, builds a schema-valid baseline, and fires
+each bug-class probe into each targeted field. A finding is recorded only when
+a deterministic oracle confirms the effect. One proof per (tool, field, class)
+is enough -- remaining payloads for that combination are skipped.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from dataclasses import dataclass, field
+
+from .canary import CanaryServer
+from .client import LiveMCPClient
+from .library import jku_probes, scan_tool_poisoning
+from .oracles import (
+    BugClass,
+    OracleVerdict,
+    ProvenFinding,
+    check_command_injection,
+    check_jku_trust,
+    check_path_traversal,
+    check_ssrf,
+    check_token_egress,
+)
+from .payloads import MARKED_CRED_ENV, Probe, all_probe_generators
+from .schema_fuzz import baseline_args, inject, target_fields
+
+try:  # a clean minimal env (PATH, etc.) the SDK ships; replaced, not merged, by StdioServerParameters
+    from mcp.client.stdio import get_default_environment
+except Exception:  # pragma: no cover - older SDKs
+    import os
+
+    def get_default_environment() -> dict[str, str]:  # type: ignore[misc]
+        return {k: os.environ[k] for k in ("PATH", "HOME", "LANG") if k in os.environ}
+
+_SEVERITY = {
+    BugClass.SSRF: "high",
+    BugClass.TOKEN_EGRESS: "critical",
+    BugClass.COMMAND_INJECTION: "critical",
+    BugClass.PATH_TRAVERSAL: "high",
+    BugClass.JKU_TRUST: "critical",
+    BugClass.TOOL_POISONING: "high",
+}
+
+
+@dataclass
+class LiveScanResult:
+    tools_scanned: int
+    probes_sent: int
+    findings: list[ProvenFinding] = field(default_factory=list)
+
+    def as_dict(self) -> dict:
+        return {
+            "tools_scanned": self.tools_scanned,
+            "probes_sent": self.probes_sent,
+            "proven_findings": [f.as_dict() for f in self.findings],
+        }
+
+
+def _wait_for_canary(canary: CanaryServer, token: str, timeout: float = 0.75) -> None:
+    """Give a fire-and-forget request a brief window to land."""
+    if not token:
+        return
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if canary.was_hit(token):
+            return
+        time.sleep(0.02)
+
+
+def _evaluate(probe: Probe, canary: CanaryServer, result_text: str) -> OracleVerdict:
+    if probe.bug_class is BugClass.SSRF:
+        return check_ssrf(canary, probe.token, result_text)
+    if probe.bug_class is BugClass.TOKEN_EGRESS:
+        return check_token_egress(canary, probe.token, probe.secret, result_text)
+    if probe.bug_class is BugClass.COMMAND_INJECTION:
+        return check_command_injection(canary, probe.token, probe.marker, probe.payload, result_text)
+    if probe.bug_class is BugClass.PATH_TRAVERSAL:
+        return check_path_traversal(result_text)
+    if probe.bug_class is BugClass.JKU_TRUST:
+        return check_jku_trust(canary, probe.token, result_text)
+    return OracleVerdict(False)
+
+
+# Active-probe generators: the four generic classes plus jku-trust forgery.
+_PROBE_GENERATORS = [*all_probe_generators(), jku_probes]
+
+
+async def _scan(client: LiveMCPClient, canary: CanaryServer) -> LiveScanResult:
+    tools = await client.list_tools()
+    findings: list[ProvenFinding] = []
+    proven_keys: set[tuple[str, str, BugClass]] = set()
+    probes_sent = 0
+
+    # Passive metadata pass (tool poisoning, full-schema + ShareLock cross-tool)
+    # over the real advertised tool definitions -- no calls needed.
+    findings.extend(scan_tool_poisoning(tools))
+
+    for tool in tools:
+        baseline = baseline_args(tool.input_schema)
+        for generator in _PROBE_GENERATORS:
+            for probe in generator(canary):
+                for fld in target_fields(tool.input_schema, probe):
+                    key = (tool.name, fld, probe.bug_class)
+                    if key in proven_keys:
+                        continue
+                    outcome = await client.call_tool(tool.name, inject(baseline, fld, probe.payload))
+                    probes_sent += 1
+                    if probe.token and not canary.was_hit(probe.token):
+                        _wait_for_canary(canary, probe.token)
+                    verdict = _evaluate(probe, canary, outcome.text)
+                    if verdict.proven:
+                        proven_keys.add(key)
+                        findings.append(
+                            ProvenFinding(
+                                bug_class=probe.bug_class,
+                                tool=tool.name,
+                                field=fld,
+                                severity=_SEVERITY[probe.bug_class],
+                                evidence=verdict.evidence,
+                                poc_arguments=inject(baseline, fld, probe.payload),
+                            )
+                        )
+
+    return LiveScanResult(tools_scanned=len(tools), probes_sent=probes_sent, findings=findings)
+
+
+async def run_live_scan_async(
+    command: str,
+    args: list[str] | None = None,
+    env: dict[str, str] | None = None,
+) -> LiveScanResult:
+    # Seed marked canary credentials into the target env (caller values win),
+    # on top of the SDK's clean default env so PATH etc. survive.
+    full_env = {**get_default_environment(), **MARKED_CRED_ENV, **(env or {})}
+    with CanaryServer() as canary:
+        async with LiveMCPClient(command, args, full_env) as client:
+            return await _scan(client, canary)
+
+
+def run_live_scan(
+    command: str,
+    args: list[str] | None = None,
+    env: dict[str, str] | None = None,
+) -> LiveScanResult:
+    """Synchronous entry point. Boots the server, returns proven findings."""
+    return asyncio.run(run_live_scan_async(command, args, env))
