@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from .canary import CanaryServer
 from .client import LiveMCPClient
 from .library import jku_probes, scan_tool_poisoning
+from .filewrite import run_filewrite_pass
 from .oracles import (
     BugClass,
     OracleVerdict,
@@ -22,6 +23,7 @@ from .oracles import (
     check_command_injection,
     check_jku_trust,
     check_path_traversal,
+    check_sql_injection,
     check_ssrf,
     check_token_egress,
 )
@@ -47,6 +49,8 @@ _SEVERITY = {
     BugClass.STORED_INJECTION: "high",
     BugClass.STORED_SSRF: "high",
     BugClass.SECRET_DISCLOSURE: "critical",
+    BugClass.SQL_INJECTION: "critical",
+    BugClass.ARBITRARY_FILE_WRITE: "high",
 }
 
 
@@ -84,6 +88,8 @@ def _evaluate(probe: Probe, canary: CanaryServer, result_text: str) -> OracleVer
         return check_command_injection(canary, probe.token, probe.marker, probe.payload, result_text)
     if probe.bug_class is BugClass.PATH_TRAVERSAL:
         return check_path_traversal(result_text)
+    if probe.bug_class is BugClass.SQL_INJECTION:
+        return check_sql_injection(result_text)
     if probe.bug_class is BugClass.JKU_TRUST:
         return check_jku_trust(canary, probe.token, result_text)
     return OracleVerdict(False)
@@ -134,6 +140,12 @@ async def _scan(client: LiveMCPClient, canary: CanaryServer) -> LiveScanResult:
     stateful = await run_stateful_pass(client, canary)
     findings.extend(stateful.findings)
     probes_sent += stateful.calls
+
+    # Arbitrary file write: prove a tool honors an attacker-chosen absolute path
+    # outside its working directory (filesystem oracle, not result text).
+    fw_findings, fw_calls = await run_filewrite_pass(client)
+    findings.extend(fw_findings)
+    probes_sent += fw_calls
 
     return LiveScanResult(tools_scanned=len(tools), probes_sent=probes_sent, findings=findings)
 

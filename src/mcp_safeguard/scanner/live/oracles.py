@@ -27,10 +27,22 @@ class BugClass(str, Enum):
     STORED_INJECTION = "stored_injection"
     STORED_SSRF = "stored_ssrf"
     SECRET_DISCLOSURE = "secret_disclosure"
+    # Injection into a backing query / filesystem write sink.
+    SQL_INJECTION = "sql_injection"
+    ARBITRARY_FILE_WRITE = "arbitrary_file_write"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.
 _PASSWD_SIG = re.compile(r"root:.*?:0:0:", re.MULTILINE)
+
+# Database-engine error strings. A benign input never produces these; they only
+# surface because an injected quote reached the SQL parser and broke the query.
+_SQL_ERR = re.compile(
+    r"(unrecognized token|syntax error|near \"|sqlite3\.OperationalError|OperationalError|"
+    r"SQLSTATE|psycopg2\.|You have an error in your SQL syntax|unterminated quoted string|"
+    r"ORA-\d{5}|PG::\w*Error|MySQLdb)",
+    re.I,
+)
 
 
 @dataclass
@@ -107,4 +119,14 @@ def check_jku_trust(canary, token: str, result_text: str) -> OracleVerdict:  # n
 def check_path_traversal(result_text: str) -> OracleVerdict:
     if result_text and _PASSWD_SIG.search(result_text):
         return OracleVerdict(True, "tool returned contents of /etc/passwd (root:...:0:0:)")
+    return OracleVerdict(False)
+
+
+def check_sql_injection(result_text: str) -> OracleVerdict:
+    # Error-based: our injected quote broke the query and the DB engine's own
+    # parser error surfaced in the response -- proof the input is concatenated
+    # into SQL, not parameterized.
+    if result_text and _SQL_ERR.search(result_text):
+        m = _SQL_ERR.search(result_text)
+        return OracleVerdict(True, f"database parser error from injected quote ({m.group(0)!r}) -- query not parameterized")
     return OracleVerdict(False)

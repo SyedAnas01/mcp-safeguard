@@ -53,6 +53,10 @@ class Probe:
 _URL_HINTS = ("url", "uri", "endpoint", "host", "link", "webhook", "callback", "target", "address", "src", "href")
 _PATH_HINTS = ("path", "file", "filename", "dir", "directory", "doc", "document", "name")
 _CMD_HINTS = ("cmd", "command", "arg", "args", "input", "query", "name", "path", "host")
+_SQL_HINTS = (
+    "query", "sql", "filter", "search", "where", "q", "id", "name", "column",
+    "table", "term", "keyword", "email", "username", "user", "lookup",
+)
 
 
 def ssrf_probes(canary) -> list[Probe]:  # noqa: ANN001
@@ -107,6 +111,22 @@ def command_injection_probes(canary) -> list[Probe]:  # noqa: ANN001
     ]
 
 
+def sql_injection_probes(_canary) -> list[Probe]:  # noqa: ANN001
+    # Error-based: a bare quote breaks an unparameterized query so the DB
+    # engine's parser error surfaces. The boolean-tautology payload is kept for
+    # servers that swallow errors but still concatenate.
+    payloads = [
+        "'",
+        "';--",
+        "' OR '1'='1",
+        '"',
+    ]
+    return [
+        Probe(bug_class=BugClass.SQL_INJECTION, payload=p, field_hints=_SQL_HINTS)
+        for p in payloads
+    ]
+
+
 def path_traversal_probes(_canary) -> list[Probe]:  # noqa: ANN001
     payloads = [
         "/etc/passwd",
@@ -121,4 +141,10 @@ def path_traversal_probes(_canary) -> list[Probe]:  # noqa: ANN001
 
 
 def all_probe_generators():
-    return [ssrf_probes, token_egress_probes, command_injection_probes, path_traversal_probes]
+    return [
+        ssrf_probes,
+        token_egress_probes,
+        command_injection_probes,
+        path_traversal_probes,
+        sql_injection_probes,
+    ]

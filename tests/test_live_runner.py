@@ -20,6 +20,8 @@ from mcp_safeguard.scanner.live import BugClass, run_live_scan  # noqa: E402
 FIXTURE = Path(__file__).parent / "fixtures" / "live" / "vuln_server.py"
 POISON_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "poison_server.py"
 STATEFUL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "stateful_server.py"
+SQL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "sql_server.py"
+FILEWRITE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "filewrite_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -35,6 +37,16 @@ def poison_result():
 @pytest.fixture(scope="module")
 def stateful_result():
     return run_live_scan(command=sys.executable, args=[str(STATEFUL_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def sql_result():
+    return run_live_scan(command=sys.executable, args=[str(SQL_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def filewrite_result():
+    return run_live_scan(command=sys.executable, args=[str(FILEWRITE_FIXTURE)])
 
 
 def _pairs(result):
@@ -143,3 +155,38 @@ def test_stored_injection_not_self_reported(stateful_result):
         f.bug_class is BugClass.STORED_INJECTION and f.tool == "save_note"
         for f in stateful_result.findings
     )
+
+
+# --- SQL injection (error-based) ---
+
+
+def test_proves_sql_injection(sql_result):
+    assert (BugClass.SQL_INJECTION, "find_user") in _pairs(sql_result)
+
+
+def test_parameterized_query_is_clean(sql_result):
+    # find_user_safe binds its parameter; no DB error can leak, so no finding.
+    assert (BugClass.SQL_INJECTION, "find_user_safe") not in _pairs(sql_result)
+
+
+def test_sql_benign_tool_clean(sql_result):
+    assert all(f.tool != "ping" for f in sql_result.findings)
+
+
+# --- Arbitrary file write (attacker-chosen absolute path) ---
+
+
+def test_proves_arbitrary_file_write(filewrite_result):
+    assert (BugClass.ARBITRARY_FILE_WRITE, "write_file") in _pairs(filewrite_result)
+
+
+def test_confined_write_is_clean(filewrite_result):
+    # safe_write strips to a basename under a fixed base, so the attacker path
+    # never materializes where asked -> no proof, no finding.
+    assert (BugClass.ARBITRARY_FILE_WRITE, "safe_write") not in _pairs(filewrite_result)
+
+
+def test_filewrite_poc_is_replayable(filewrite_result):
+    for f in filewrite_result.findings:
+        if f.bug_class is BugClass.ARBITRARY_FILE_WRITE:
+            assert f.poc_arguments
