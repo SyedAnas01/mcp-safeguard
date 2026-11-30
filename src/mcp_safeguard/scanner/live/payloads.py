@@ -71,6 +71,23 @@ def ssrf_probes(canary) -> list[Probe]:  # noqa: ANN001
     ]
 
 
+def ssrf_redirect_probes(canary) -> list[Probe]:  # noqa: ANN001
+    # The payload URL is benign-looking and only ever 302s to a *second* canary
+    # path. If the server follows it, that inner token fires -- proof it follows
+    # cross-origin redirects, defeating an allowlist that checks the input only.
+    inner = canary.new_token()
+    outer = canary.new_token()
+    canary.register_redirect(outer, canary.url_for(inner))
+    return [
+        Probe(
+            bug_class=BugClass.SSRF_REDIRECT,
+            payload=canary.redirect_url_for(outer),
+            token=inner,  # the oracle watches the redirect *target*
+            field_hints=_URL_HINTS,
+        )
+    ]
+
+
 def token_egress_probes(canary) -> list[Probe]:  # noqa: ANN001
     # Plain canary URL in a url field. The secret is NOT in the payload -- it
     # lives in the target's (seeded) environment. Egress is proven only if the
@@ -143,6 +160,7 @@ def path_traversal_probes(_canary) -> list[Probe]:  # noqa: ANN001
 def all_probe_generators():
     return [
         ssrf_probes,
+        ssrf_redirect_probes,
         token_egress_probes,
         command_injection_probes,
         path_traversal_probes,

@@ -25,6 +25,7 @@ from .oracles import (
     check_path_traversal,
     check_sql_injection,
     check_ssrf,
+    check_ssrf_redirect,
     check_token_egress,
 )
 from .payloads import MARKED_CRED_ENV, Probe, all_probe_generators
@@ -51,6 +52,7 @@ _SEVERITY = {
     BugClass.SECRET_DISCLOSURE: "critical",
     BugClass.SQL_INJECTION: "critical",
     BugClass.ARBITRARY_FILE_WRITE: "high",
+    BugClass.SSRF_REDIRECT: "high",
 }
 
 
@@ -82,6 +84,8 @@ def _wait_for_canary(canary: CanaryServer, token: str, timeout: float = 0.75) ->
 def _evaluate(probe: Probe, canary: CanaryServer, result_text: str) -> OracleVerdict:
     if probe.bug_class is BugClass.SSRF:
         return check_ssrf(canary, probe.token, result_text)
+    if probe.bug_class is BugClass.SSRF_REDIRECT:
+        return check_ssrf_redirect(canary, probe.token)
     if probe.bug_class is BugClass.TOKEN_EGRESS:
         return check_token_egress(canary, probe.token, probe.secret, result_text)
     if probe.bug_class is BugClass.COMMAND_INJECTION:

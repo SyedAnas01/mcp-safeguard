@@ -50,15 +50,17 @@ class CanaryServer:
     def __init__(self) -> None:
         self._registry = _Registry()
         self._served: dict[str, bytes] = {}  # token -> JSON body to serve (e.g. a JWKS)
+        self._redirects: dict[str, str] = {}  # token -> Location to 302 toward
         registry = self._registry
         served = self._served
+        redirects = self._redirects
 
         class _Handler(BaseHTTPRequestHandler):
             def _dispatch(self) -> None:  # noqa: ANN001
                 parsed = urlparse(self.path)
                 token = ""
                 parts = [p for p in parsed.path.split("/") if p]
-                if len(parts) >= 2 and parts[0] in ("c", "jwks"):
+                if len(parts) >= 2 and parts[0] in ("c", "jwks", "r"):
                     token = parts[1]
                 length = int(self.headers.get("Content-Length", 0) or 0)
                 body = self.rfile.read(length).decode("utf-8", "replace") if length else ""
@@ -71,6 +73,14 @@ class CanaryServer:
                         body=body,
                     )
                 )
+                # A redirect token bounces the caller to a second host -- used to
+                # prove the server follows cross-origin redirects (SSRF bypass).
+                if token and token in redirects:
+                    self.send_response(302)
+                    self.send_header("Location", redirects[token])
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 # Serve a registered body (e.g. a JWKS for a jku-trust probe) so a
                 # server that validates our forged token actually succeeds.
                 payload = served.get(token, b'{"ok":true}')
@@ -111,6 +121,13 @@ class CanaryServer:
     def serve_json(self, token: str, body: dict) -> None:
         """Register a JSON body the canary returns when ``token`` is fetched."""
         self._served[token] = json.dumps(body).encode("utf-8")
+
+    def redirect_url_for(self, token: str) -> str:
+        return f"{self.base_url}/r/{token}"
+
+    def register_redirect(self, token: str, location: str) -> None:
+        """Make ``/r/<token>`` reply 302 toward ``location``."""
+        self._redirects[token] = location
 
     def was_hit(self, token: str) -> bool:
         return bool(self._registry.hits_for(token))

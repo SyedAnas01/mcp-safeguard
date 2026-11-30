@@ -22,6 +22,7 @@ POISON_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "poison_server.py
 STATEFUL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "stateful_server.py"
 SQL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "sql_server.py"
 FILEWRITE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "filewrite_server.py"
+REDIRECT_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "redirect_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -47,6 +48,11 @@ def sql_result():
 @pytest.fixture(scope="module")
 def filewrite_result():
     return run_live_scan(command=sys.executable, args=[str(FILEWRITE_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def redirect_result():
+    return run_live_scan(command=sys.executable, args=[str(REDIRECT_FIXTURE)])
 
 
 def _pairs(result):
@@ -190,3 +196,20 @@ def test_filewrite_poc_is_replayable(filewrite_result):
     for f in filewrite_result.findings:
         if f.bug_class is BugClass.ARBITRARY_FILE_WRITE:
             assert f.poc_arguments
+
+
+# --- Redirect-following SSRF (allowlist-on-input bypass) ---
+
+
+def test_proves_redirect_ssrf(redirect_result):
+    assert (BugClass.SSRF_REDIRECT, "fetch_follow") in _pairs(redirect_result)
+
+
+def test_no_follow_not_flagged_redirect(redirect_result):
+    # fetch_no_follow refuses the 302, so the inner canary never fires -- it is
+    # not a redirect-SSRF finding (it may still be plain SSRF, which is fine).
+    assert (BugClass.SSRF_REDIRECT, "fetch_no_follow") not in _pairs(redirect_result)
+
+
+def test_redirect_benign_tool_clean(redirect_result):
+    assert all(f.tool != "ping" for f in redirect_result.findings)

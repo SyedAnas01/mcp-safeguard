@@ -30,6 +30,8 @@ class BugClass(str, Enum):
     # Injection into a backing query / filesystem write sink.
     SQL_INJECTION = "sql_injection"
     ARBITRARY_FILE_WRITE = "arbitrary_file_write"
+    # SSRF that survives an input-only allowlist by bouncing through a redirect.
+    SSRF_REDIRECT = "ssrf_redirect"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.
@@ -119,6 +121,18 @@ def check_jku_trust(canary, token: str, result_text: str) -> OracleVerdict:  # n
 def check_path_traversal(result_text: str) -> OracleVerdict:
     if result_text and _PASSWD_SIG.search(result_text):
         return OracleVerdict(True, "tool returned contents of /etc/passwd (root:...:0:0:)")
+    return OracleVerdict(False)
+
+
+def check_ssrf_redirect(canary, inner_token: str) -> OracleVerdict:  # noqa: ANN001
+    # The payload URL only ever 302-redirects to a *second* canary path. A hit
+    # on that inner token means the server followed a cross-origin redirect --
+    # the classic bypass of an allowlist that only validates the input URL.
+    if canary.was_hit(inner_token):
+        return OracleVerdict(
+            True,
+            "server followed a redirect to a second host (allowlist-on-input SSRF bypass / rebind class)",
+        )
     return OracleVerdict(False)
 
 
