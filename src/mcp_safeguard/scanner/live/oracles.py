@@ -37,6 +37,9 @@ class BugClass(str, Enum):
     XXE = "xxe"
     # Advertised safety annotation contradicts what the tool actually does.
     ANNOTATION_MISLABEL = "annotation_mislabel"
+    # Attacker-controlled bytes handed to an unsafe deserializer (yaml.unsafe_load,
+    # pickle.loads, ...) that reconstructs arbitrary objects -> code execution.
+    INSECURE_DESERIALIZATION = "insecure_deserialization"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.
@@ -162,6 +165,18 @@ def check_xxe(canary, token: str) -> OracleVerdict:  # noqa: ANN001
         return OracleVerdict(
             True,
             f"XML parser resolved an attacker-declared external entity to our host ({h.method} {h.path}) -- XXE",
+        )
+    return OracleVerdict(False)
+
+
+def check_insecure_deser(canary, token: str) -> OracleVerdict:  # noqa: ANN001
+    # The payload is an object graph (YAML !!python/object, or a pickle whose
+    # __reduce__ shells out) that, when reconstructed, runs `curl canary`. A hit
+    # on this token means the deserializer executed code -- not merely parsed data.
+    if canary.was_hit(token):
+        return OracleVerdict(
+            True,
+            "deserializing attacker input executed code that reached our canary (RCE via unsafe deserialization)",
         )
     return OracleVerdict(False)
 

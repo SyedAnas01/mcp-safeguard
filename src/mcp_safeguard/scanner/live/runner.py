@@ -21,6 +21,7 @@ from .oracles import (
     OracleVerdict,
     ProvenFinding,
     check_command_injection,
+    check_insecure_deser,
     check_jku_trust,
     check_path_traversal,
     check_sql_injection,
@@ -58,6 +59,7 @@ _SEVERITY = {
     BugClass.TEMPLATE_INJECTION: "critical",
     BugClass.XXE: "high",
     BugClass.ANNOTATION_MISLABEL: "high",
+    BugClass.INSECURE_DESERIALIZATION: "critical",
 }
 
 
@@ -103,6 +105,8 @@ def _evaluate(probe: Probe, canary: CanaryServer, result_text: str) -> OracleVer
         return check_template_injection(probe.payload, probe.marker, result_text)
     if probe.bug_class is BugClass.XXE:
         return check_xxe(canary, probe.token)
+    if probe.bug_class is BugClass.INSECURE_DESERIALIZATION:
+        return check_insecure_deser(canary, probe.token)
     if probe.bug_class is BugClass.JKU_TRUST:
         return check_jku_trust(canary, probe.token, result_text)
     return OracleVerdict(False)

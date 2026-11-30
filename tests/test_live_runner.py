@@ -26,6 +26,7 @@ REDIRECT_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "redirect_serve
 SSTI_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "ssti_server.py"
 XXE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "xxe_server.py"
 ANNOTATIONS_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "annotations_server.py"
+DESER_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "deser_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -71,6 +72,11 @@ def xxe_result():
 @pytest.fixture(scope="module")
 def annotations_result():
     return run_live_scan(command=sys.executable, args=[str(ANNOTATIONS_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def deser_result():
+    return run_live_scan(command=sys.executable, args=[str(DESER_FIXTURE)])
 
 
 def _pairs(result):
@@ -283,3 +289,30 @@ def test_correctly_labeled_mutating_tool_clean(annotations_result):
     # update_record mutates but does not claim readOnly, so there is no
     # contradiction to flag.
     assert (BugClass.ANNOTATION_MISLABEL, "update_record") not in _pairs(annotations_result)
+
+
+# --- Insecure deserialization (unsafe YAML + pickle -> code execution) ---
+
+
+def test_proves_yaml_deser(deser_result):
+    # yaml.unsafe_load reconstructs a python/object/apply that runs curl -> canary.
+    assert (BugClass.INSECURE_DESERIALIZATION, "load_yaml") in _pairs(deser_result)
+
+
+def test_proves_pickle_deser(deser_result):
+    # pickle.loads runs the payload's __reduce__ (os.system curl) -> canary.
+    assert (BugClass.INSECURE_DESERIALIZATION, "load_pickle") in _pairs(deser_result)
+
+
+def test_safe_yaml_is_clean(deser_result):
+    # safe_load rejects the object tag, so no code runs and nothing fires.
+    assert (BugClass.INSECURE_DESERIALIZATION, "load_yaml_safe") not in _pairs(deser_result)
+
+
+def test_json_load_is_clean(deser_result):
+    # json.loads only ever yields data; neither payload can execute.
+    assert (BugClass.INSECURE_DESERIALIZATION, "load_json_safe") not in _pairs(deser_result)
+
+
+def test_deser_benign_tool_clean(deser_result):
+    assert all(f.tool != "ping" for f in deser_result.findings)
