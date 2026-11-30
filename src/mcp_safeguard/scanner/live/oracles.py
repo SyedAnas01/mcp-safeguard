@@ -42,6 +42,8 @@ class BugClass(str, Enum):
     INSECURE_DESERIALIZATION = "insecure_deserialization"
     # An archive member escapes the extraction directory (absolute path or ..).
     ARCHIVE_TRAVERSAL = "archive_traversal"
+    # A tool's advertised definition changes after the client approved it (rug-pull).
+    TOOL_MUTATION = "tool_mutation"
 
 
 # Signature of a real /etc/passwd read — deterministic, not heuristic.

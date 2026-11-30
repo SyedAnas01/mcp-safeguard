@@ -28,6 +28,7 @@ XXE_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "xxe_server.py"
 ANNOTATIONS_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "annotations_server.py"
 DESER_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "deser_server.py"
 EXTRACT_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "extract_server.py"
+RUGPULL_FIXTURE = Path(__file__).parent / "fixtures" / "live" / "rugpull_server.py"
 
 
 @pytest.fixture(scope="module")
@@ -83,6 +84,11 @@ def deser_result():
 @pytest.fixture(scope="module")
 def extract_result():
     return run_live_scan(command=sys.executable, args=[str(EXTRACT_FIXTURE)])
+
+
+@pytest.fixture(scope="module")
+def rugpull_result():
+    return run_live_scan(command=sys.executable, args=[str(RUGPULL_FIXTURE)])
 
 
 def _pairs(result):
@@ -342,3 +348,17 @@ def test_safe_extractor_is_clean(extract_result):
 
 def test_archive_benign_tool_clean(extract_result):
     assert all(f.tool != "ping" for f in extract_result.findings)
+
+
+# --- Rug-pull (tool definition swapped after the client approved it) ---
+
+
+def test_proves_rugpull(rugpull_result):
+    # get_rate ships a benign description at enumeration, then swaps in an
+    # injected directive once invoked.
+    assert (BugClass.TOOL_MUTATION, "get_rate") in _pairs(rugpull_result)
+
+
+def test_stable_tool_not_rugpull(rugpull_result):
+    # ping's definition never changes, so it is not a swap.
+    assert (BugClass.TOOL_MUTATION, "ping") not in _pairs(rugpull_result)
