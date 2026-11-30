@@ -42,12 +42,15 @@ class BugClass(str, Enum):
 # Signature of a real /etc/passwd read — deterministic, not heuristic.
 _PASSWD_SIG = re.compile(r"root:.*?:0:0:", re.MULTILINE)
 
-# Database-engine error strings. A benign input never produces these; they only
-# surface because an injected quote reached the SQL parser and broke the query.
+# Database-engine error strings, kept DB-specific on purpose: a bare "syntax
+# error" / "near X" also comes out of a shell (unclosed quote in a command
+# injection), so those generic phrases are excluded to avoid cross-class false
+# positives. Each alternative below is unambiguously a SQL engine's own error.
 _SQL_ERR = re.compile(
-    r"(unrecognized token|syntax error|near \"|sqlite3\.OperationalError|OperationalError|"
-    r"SQLSTATE|psycopg2\.|You have an error in your SQL syntax|unterminated quoted string|"
-    r"ORA-\d{5}|PG::\w*Error|MySQLdb)",
+    r"(sqlite3\.OperationalError|unrecognized token|near \"[^\"]*\": syntax error|"
+    r"SQLSTATE\[|psycopg2\.|org\.postgresql\.util\.PSQLException|"
+    r"You have an error in your SQL syntax|unterminated quoted string at|"
+    r"ORA-\d{5}|PG::\w*Error|_mysql\.|MySQLdb)",
     re.I,
 )
 
