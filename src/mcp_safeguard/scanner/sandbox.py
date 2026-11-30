@@ -561,30 +561,73 @@ class PythonOracle:
         self.uninstall()
 
 
+def _package_context(module_path: str | Path) -> tuple[Path | None, str | None]:
+    """If `module_path` sits inside a Python package (its own directory, or an
+    ancestor, carries an `__init__.py`), return `(sys_path_root, dotted_name)`
+    so the file can be imported WITH package context -- the only way the
+    target's own relative imports (`from ..x import y`, `from .sibling import z`)
+    resolve. Returns `(None, None)` for a standalone file that is not part of
+    any package (the common single-file MCP server), which the caller loads by
+    file path as before."""
+    p = Path(module_path).resolve()
+    if not (p.parent / "__init__.py").exists():
+        return None, None
+    parts = [p.stem]
+    d = p.parent
+    while (d / "__init__.py").exists():
+        parts.append(d.name)
+        d = d.parent
+    parts.reverse()
+    return d, ".".join(parts)
+
+
+def _load_target_module(module_path: str | Path):
+    """Load the target module for execution. When it is part of a package,
+    import it by its fully-qualified dotted name with the package root on
+    `sys.path` so its relative imports work; otherwise load the single file by
+    path (the prior behavior). This is what lets Stage 5 exercise handlers in
+    real, package-structured servers (e.g. `pkg/sub/handler.py` whose sink
+    function does `from ..consts import X`), not just single-file servers."""
+    import importlib
+    import importlib.util
+
+    sys_path_root, dotted_name = _package_context(module_path)
+    if dotted_name is not None:
+        root_str = str(sys_path_root)
+        if root_str not in sys.path:
+            # Prepend so the repo under test wins over any installed build of
+            # the same package already visible on sys.path -- the file at
+            # module_path is the exact code Stage 5 is confirming.
+            sys.path.insert(0, root_str)
+        importlib.invalidate_caches()
+        return importlib.import_module(dotted_name)
+
+    spec = importlib.util.spec_from_file_location(f"_sandboxed_target_{uuid.uuid4().hex}", module_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"could not load a module spec for {module_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def run_python_entrypoint_with_oracle(
     module_path: str | Path, function_name: str, args: list, expected_root: str | Path | None = None,
 ) -> OracleTrace:
-    """Dynamically import `module_path` as a standalone module (by file
-    path, via `importlib.util` -- it does not need to be part of an
-    installed/importable package) and call `function_name(*args)` with
+    """Import `module_path` via `_load_target_module` (by file path for a
+    standalone file, or with package context so relative imports resolve when
+    it is part of a package) and call `function_name(*args)` with
     `PythonOracle` hooks installed for the duration of that one call. This
     is the exact function that runs inside the Docker container (see
     `_PYTHON_RUNNER_BOOTSTRAP` below) and inside the no-Docker fallback --
     calling it directly, with no subprocess or container at all, is what
     makes the hook mechanism itself unit-testable without Docker.
     """
-    import importlib.util
-
     oracle = PythonOracle(expected_root=expected_root)
     trace = OracleTrace(sandbox_kind="in-process", runtime="python", entrypoint=f"{module_path}:{function_name}")
     started = time.time()
     oracle.install()
     try:
-        spec = importlib.util.spec_from_file_location(f"_sandboxed_target_{uuid.uuid4().hex}", module_path)
-        if spec is None or spec.loader is None:
-            raise ImportError(f"could not load a module spec for {module_path}")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        module = _load_target_module(module_path)
         fn = getattr(module, function_name, None)
         if not callable(fn):
             raise AttributeError(f"{module_path} has no callable attribute {function_name!r}")
