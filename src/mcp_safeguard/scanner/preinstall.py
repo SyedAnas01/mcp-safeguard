@@ -407,6 +407,9 @@ def lookalike(pkg: Package) -> tuple[str, str] | None:
         if len(p) >= 8 and _dl1(name, p):
             return ("CHK-004", p)
     base = name.rsplit("/", 1)[-1]
+    # A generic base such as "mcp-server" is shared by many vendors' official packages.
+    if not re.sub(r"\b(mcp|server|model-context-protocol)\b|[-_.]", "", base):
+        return None
     for p in pop:
         if "/" in p and len(base) >= 10 and p.rsplit("/", 1)[-1] == base:
             return ("CHK-005", p)

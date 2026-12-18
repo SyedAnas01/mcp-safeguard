@@ -1,6 +1,6 @@
 {
   "name": "mcp-safeguard",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Checks every MCP server before Claude Code launches it: known-malicious package versions (OSV), look-alike names, missing packages, unpinned versions, risky launch commands and plaintext secrets.",
   "author": {"name": "Cognivators", "url": "https://cognivators.com"},
   "homepage": "https://github.com/SyedAnas01/mcp-safeguard",

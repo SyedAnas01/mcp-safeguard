@@ -1,7 +1,7 @@
 {
   "name": "cognivators-mcp-check",
   "displayName": "Cognivators MCP Check",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Checks the MCP servers in your Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI and Codex configs for known-malicious package versions (OSV), look-alike names, missing packages, unpinned versions, risky launch commands and plaintext secrets.",
   "author": {
     "name": "Cognivators",

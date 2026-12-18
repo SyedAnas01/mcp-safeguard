@@ -2,6 +2,11 @@
 
 All notable changes to mcp-safeguard are documented here.
 
+## [0.13.1] - 2026-12-18
+
+### Fixed
+- `check`: CHK-005 (same name, different scope) no longer fires on generic names such as `@vendor/mcp-server`. Official packages like `@hubspot/mcp-server` and `@browserstack/mcp-server` were being reported as look-alikes of `@sentry/mcp-server`.
+
 ## [0.13.0] - 2026-12-18
 
 ### Added
