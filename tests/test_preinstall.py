@@ -59,6 +59,11 @@ def test_same_name_other_scope():
     assert "CHK-005" in rules("npx -y @evil/server-filesystem@1.0.0")
 
 
+def test_generic_scoped_name_not_lookalike():
+    assert pi.lookalike(pi.Package("npm", "@hubspot/mcp-server", "1.0.0")) is None
+    assert pi.lookalike(pi.Package("npm", "@browserstack/mcp-server", "1.0.0")) is None
+
+
 def test_unpinned():
     assert "CHK-008" in rules("npx -y @playwright/mcp")
     assert "CHK-008" not in rules("npx -y @playwright/mcp@0.0.41")
