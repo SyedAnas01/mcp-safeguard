@@ -301,11 +301,8 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 {
   "mcpServers": {
     "mcp-safeguard": {
-      "command": "python",
-      "args": ["-m", "fastmcp", "run", "src/mcp_safeguard/server.py"],
-      "env": {
-        "MCP_SAFEGUARD_API_KEY": "your-api-key-here"
-      }
+      "command": "uvx",
+      "args": ["--from", "mcp-safeguard", "mcp-safeguard-server"]
     }
   }
 }
@@ -321,8 +318,8 @@ Add to `.cursor/mcp.json`:
 {
   "mcpServers": {
     "mcp-safeguard": {
-      "command": "python",
-      "args": ["-m", "fastmcp", "run", "src/mcp_safeguard/server.py"]
+      "command": "uvx",
+      "args": ["--from", "mcp-safeguard", "mcp-safeguard-server"]
     }
   }
 }
