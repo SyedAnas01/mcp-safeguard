@@ -1147,11 +1147,69 @@ def _run_ledger(args: list[str]) -> int:
     return 1
 
 
+def _run_check(rest: list[str]) -> int:
+    """Install-time check of the MCP servers your AI clients launch."""
+    from mcp_safeguard.scanner import preinstall as pi
+
+    cmd: list[str] = []
+    if "--" in rest:
+        i = rest.index("--")
+        rest, cmd = rest[:i], rest[i + 1:]
+    offline = "--offline" in rest
+    fmt, fail_on, ioc, hook, sev = "text", None, None, None, "LOW"
+    paths: list[str] = []
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        nxt = rest[i + 1] if i + 1 < len(rest) else None
+        if a == "--format" and nxt:
+            fmt, i = nxt, i + 2
+        elif a == "--fail-on" and nxt:
+            fail_on, i = nxt.upper(), i + 2
+        elif a == "--severity" and nxt:
+            sev, i = nxt.upper(), i + 2
+        elif a == "--ioc" and nxt:
+            ioc, i = pi.parse_ioc(nxt), i + 2
+        elif a == "--hook" and nxt:
+            hook, i = nxt, i + 2
+        elif a in ("-h", "--help"):
+            _print_help()
+            return 0
+        elif a.startswith("-"):
+            i += 1
+        else:
+            paths.append(a)
+            i += 1
+    if hook == "claude-session":
+        return pi.hook_session(offline)
+    if hook == "claude-pretool":
+        return pi.hook_pretool(offline)
+    if hook == "cursor":
+        return pi.hook_cursor(offline)
+    if cmd:
+        servers = pi.servers_from_command(cmd)
+    elif paths:
+        servers = []
+        for p in paths:
+            servers += pi.servers_from_config(pi._read_json(Path(p)), p)
+    else:
+        servers = pi.discover()
+    findings = pi.check(servers, offline=offline, ioc=ioc)
+    print(pi.to_json(servers, findings) if fmt == "json" else pi.render_text(servers, findings, sev))
+    if fail_on:
+        w = pi.worst(findings)
+        if w and pi.SEV_ORDER.get(w, 9) <= pi.SEV_ORDER.get(fail_on, 0):
+            return 1
+    return 0
+
+
 def _print_help() -> None:
     print(textwrap.dedent("""
         mcp-safeguard — security scanner for MCP servers
 
         USAGE:
+            mcp-safeguard check [config.json ...] [--offline] [--ioc LIST] [--format json]
+            mcp-safeguard check -- <server command>   (before you add a server)
             mcp-safeguard scan <config.json> [OPTIONS]
             mcp-safeguard scan-source <repo-dir> [OPTIONS]
             mcp-safeguard diff-pkg <old-dir> <new-dir> [--format json]
@@ -1565,6 +1623,8 @@ def main() -> None:
 
         sys.exit(run_diff_cli(paths[0], paths[1], dfmt))
 
+    elif args[0] == "check":
+        sys.exit(_run_check(args[1:]))
     elif args[0] == "live":
         if any(a in ("-h", "--help") for a in args[1:]):
             _print_help()

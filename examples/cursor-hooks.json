@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeMCPExecution": [
+      {"command": "mcp-safeguard check --hook cursor", "timeout": 30}
+    ]
+  }
+}

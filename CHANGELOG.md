@@ -2,6 +2,13 @@
 
 All notable changes to mcp-safeguard are documented here.
 
+## [0.13.0] - 2026-12-18
+
+### Added
+- **`mcp-safeguard check`**: install-time check of the MCP servers your AI clients launch. Finds servers in the Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI and Codex configs, resolves each to its npm, PyPI or Docker package, and reports CHK-001..CHK-012 (OSV malicious and vulnerable versions, missing packages, look-alike names, new packages, install scripts, unpinned versions, fetch-and-run launch commands, risky Docker flags, plain-http remotes) plus the existing CRED rules. `check -- <command>` checks one server before you add it. `--ioc` matches package names and versions you supply, for incidents OSV has not listed yet. Network lookups fail quietly; `--offline` skips them.
+- **Hook modes**: `--hook claude-session` (SessionStart: new or changed servers, plus a daily OSV pass over all of them), `--hook claude-pretool` (PreToolUse: denies `claude mcp add` / `add-json` or a config write that adds a known-malicious version, asks on HIGH), `--hook cursor` (beforeMCPExecution: deny with exit 2 on CRITICAL, ask on HIGH, verdict cached for a day).
+- **Claude Code plugin and marketplace** (`.claude-plugin/marketplace.json`, `claude-plugin/`) wiring those hooks plus a `/mcp-safeguard:check` command. Cursor example at `examples/cursor-hooks.json`.
+
 ## [0.12.0] - 2026-12-18
 
 ### Added

@@ -1,0 +1,17 @@
+{
+  "name": "cognivators",
+  "owner": {
+    "name": "Cognivators",
+    "url": "https://cognivators.com"
+  },
+  "metadata": {
+    "description": "Security tools for MCP servers and AI agents from Cognivators."
+  },
+  "plugins": [
+    {
+      "name": "mcp-safeguard",
+      "source": "./claude-plugin",
+      "description": "Checks every MCP server before Claude Code launches it: known-malicious package versions (OSV), look-alike names, missing packages, unpinned versions, risky launch commands and plaintext secrets."
+    }
+  ]
+}
