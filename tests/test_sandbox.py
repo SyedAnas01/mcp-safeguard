@@ -578,3 +578,69 @@ def test_js_oracle_preload_no_false_positive_on_benign_fetch(tmp_path):
         assert data["credential_flags"] == []
     finally:
         server.shutdown()
+
+
+def _make_relative_import_package(root: Path) -> Path:
+    """Build pkg/utils/reader.py whose sink (`open`) is reached only after a
+    package-relative import (`from ..consts import ...`) -- the exact shape
+    that failed with 'attempted relative import with no known parent package'
+    before the loader learned package context."""
+    pkg = root / "pkg"
+    (pkg / "utils").mkdir(parents=True)
+    (pkg / "__init__.py").write_text("")
+    (pkg / "utils" / "__init__.py").write_text("")
+    (pkg / "consts.py").write_text("EXPECTED_ENCODING = 'utf-8'\n")
+    (pkg / "utils" / "reader.py").write_text(textwrap.dedent("""
+        from ..consts import EXPECTED_ENCODING
+
+        def read_file(path: str) -> str:
+            with open(path, "r", encoding=EXPECTED_ENCODING) as f:
+                return f.read()
+    """))
+    return pkg / "utils" / "reader.py"
+
+
+def test_package_context_resolves_dotted_name(tmp_path):
+    from mcp_safeguard.scanner.sandbox import _package_context
+
+    reader = _make_relative_import_package(tmp_path)
+    sys_path_root, dotted = _package_context(reader)
+    assert dotted == "pkg.utils.reader"
+    assert sys_path_root == tmp_path.resolve()
+
+
+def test_package_context_none_for_standalone_file(tmp_path):
+    from mcp_safeguard.scanner.sandbox import _package_context
+
+    standalone = tmp_path / "server.py"
+    standalone.write_text("def f(x):\n    return x\n")
+    assert _package_context(standalone) == (None, None)
+
+
+def test_loader_runs_package_target_through_relative_import(tmp_path):
+    """The regression this fix is for: a sink reached via a relative import
+    must actually execute (no ImportError) and the sink must be observed."""
+    reader = _make_relative_import_package(tmp_path)
+    secret = tmp_path / "secret.txt"
+    secret.write_text("sensitive-bytes")
+
+    trace = run_python_entrypoint_with_oracle(str(reader), "read_file", [str(secret)])
+
+    assert trace.exception is None, trace.exception
+    assert any(str(secret) in str(op) for op in trace.file_opens), trace.file_opens
+    assert trace.return_value_repr and "sensitive-bytes" in trace.return_value_repr
+
+
+def test_standalone_single_file_still_loads(tmp_path):
+    """No regression for the common single-file MCP server (not in a package)."""
+    standalone = tmp_path / "server.py"
+    standalone.write_text(textwrap.dedent("""
+        def handle(path):
+            with open(path) as f:
+                return f.read()
+    """))
+    target = tmp_path / "data.txt"
+    target.write_text("ok")
+    trace = run_python_entrypoint_with_oracle(str(standalone), "handle", [str(target)])
+    assert trace.exception is None, trace.exception
+    assert any(str(target) in str(op) for op in trace.file_opens), trace.file_opens

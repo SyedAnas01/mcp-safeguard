@@ -1,0 +1,77 @@
+# All labs over streamable HTTP. Host ports are published on 127.0.0.1 only.
+#   docker compose up --build
+# Lab N is at http://127.0.0.1:820N/mcp . Inside the container the server binds 0.0.0.0
+# (Docker needs that for port publishing); nothing is reachable from other machines.
+x-lab: &lab
+  environment:
+    LAB_TRANSPORT: http
+    LAB_BIND: 0.0.0.0
+    LAB_PORT: "8000"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: "no"
+
+services:
+  lab01:
+    <<: *lab
+    build:
+      context: .
+      args:
+        CHALLENGE: 01-toolbox-redirect-ssrf
+    image: mcp-lab/01-toolbox-redirect-ssrf
+    ports:
+      - "127.0.0.1:8201:8000"
+  lab02:
+    <<: *lab
+    build:
+      context: .
+      args:
+        CHALLENGE: 02-docsearch-related-ssrf
+    image: mcp-lab/02-docsearch-related-ssrf
+    ports:
+      - "127.0.0.1:8202:8000"
+  lab03:
+    <<: *lab
+    build:
+      context: .
+      args:
+        CHALLENGE: 03-dataservice-stored-ssrf
+    image: mcp-lab/03-dataservice-stored-ssrf
+    ports:
+      - "127.0.0.1:8203:8000"
+  lab04:
+    <<: *lab
+    build:
+      context: .
+      args:
+        CHALLENGE: 04-serverless-status-traversal
+    image: mcp-lab/04-serverless-status-traversal
+    ports:
+      - "127.0.0.1:8204:8000"
+  lab05:
+    <<: *lab
+    build:
+      context: .
+      args:
+        CHALLENGE: 05-awsapi-denylist-bypass
+    image: mcp-lab/05-awsapi-denylist-bypass
+    ports:
+      - "127.0.0.1:8205:8000"
+  lab06:
+    <<: *lab
+    build:
+      context: .
+      args:
+        CHALLENGE: 06-bulkexport-graphql-injection
+    image: mcp-lab/06-bulkexport-graphql-injection
+    ports:
+      - "127.0.0.1:8206:8000"
+  lab07:
+    <<: *lab
+    build:
+      context: .
+      args:
+        CHALLENGE: 07-session-settings-reflection
+    image: mcp-lab/07-session-settings-reflection
+    ports:
+      - "127.0.0.1:8207:8000"

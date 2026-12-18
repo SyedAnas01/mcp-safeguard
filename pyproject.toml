@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp-safeguard"
-version = "0.11.0"
+version = "0.12.0"
 description = "Security scanner for MCP servers — detect prompt injection, credential leaks, exposed endpoints, tool poisoning, and source-level credential-handling flaws"
 readme = "README.md"
 license = { text = "MIT" }
@@ -49,6 +49,8 @@ dependencies = [
     "opentelemetry-sdk>=1.20",
     "opentelemetry-exporter-otlp>=1.20",
     "prometheus-client>=0.18",
+    "pyjwt>=2.0",
+    "cryptography>=40",
 ]
 
 [project.optional-dependencies]

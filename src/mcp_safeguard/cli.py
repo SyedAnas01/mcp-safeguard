@@ -151,7 +151,13 @@ def _print_finding(rule_id: str, severity: str, title: str, location: str,
 def _run_scan(config_path: str, min_severity: str = "INFO",
               fail_on: str | None = None, output: str | None = None,
               fmt: str = "text") -> int:
-    """Run all scanners against a config file. Returns exit code."""
+    """Run all scanners against a config file. Returns exit code.
+
+    A directory is treated as a repo: the source rules plus the repo-open
+    trigger rules (RT-001..RT-006) run over it, same as `scan-source`.
+    """
+    if Path(config_path).is_dir():
+        return _run_source_scan(config_path, min_severity, fail_on, output, fmt)
     from mcp_safeguard.scanner.credential_scanner import scan_for_credentials
     from mcp_safeguard.scanner.prompt_injection import scan_for_prompt_injection
     from mcp_safeguard.scanner.ssrf_scanner import scan_for_ssrf
@@ -1148,6 +1154,7 @@ def _print_help() -> None:
         USAGE:
             mcp-safeguard scan <config.json> [OPTIONS]
             mcp-safeguard scan-source <repo-dir> [OPTIONS]
+            mcp-safeguard diff-pkg <old-dir> <new-dir> [--format json]
             mcp-safeguard score <repo-dir> [OPTIONS]
             mcp-safeguard score-batch <dir-of-repos> [OPTIONS]
             mcp-safeguard hunt <repo-dir> [OPTIONS]
@@ -1366,10 +1373,78 @@ def _print_help() -> None:
     """))
 
 
+_LIVE_FIXES = {
+    "ssrf": "Allow-list egress hosts; reject internal/loopback targets before fetching.",
+    "ssrf_redirect": "Re-validate every redirect hop; do not follow redirects to internal hosts.",
+    "token_egress": "Never forward stored credentials to a caller-supplied URL.",
+    "command_injection": "Never pass tool input to a shell; use argv arrays, no shell=True.",
+    "path_traversal": "Resolve against a fixed base dir and reject paths that escape it.",
+    "arbitrary_file_write": "Resolve against a fixed base dir and reject paths that escape it.",
+    "sql_injection": "Use parameterized queries.",
+}
+
+
+def _format_live_finding(f) -> list[str]:  # noqa: ANN001
+    """One verdict line per proven finding, then its replayable PoC and evidence."""
+    sev = f.severity.upper()
+    head = _color(f"[{sev}]", _SEVERITY_COLOR.get(sev, _RESET) + _BOLD)
+    cls = f.bug_class.value
+    lines = [f"  {head} PROVEN {_color(cls, _BOLD)} in {f.tool}({f.field})"]
+    lines.append(f"      PoC:      {f.tool}({json.dumps(f.poc_arguments)})")
+    if f.evidence:
+        ev = " ".join(f.evidence.split())
+        lines.append(f"      Evidence: {_color(ev[:100] + ('…' if len(ev) > 100 else ''), _DIM)}")
+    fix = _LIVE_FIXES.get(cls)
+    if fix:
+        lines.append(f"      Fix:      {fix}")
+    return lines
+
+
+def _run_live(server_cmd: str, server_args: list[str], fmt: str = "text",
+              fail_on: str | None = None) -> int:
+    """Boot a live MCP server and report deterministically-proven findings."""
+    from .scanner.live import run_live_scan
+
+    try:
+        result = run_live_scan(command=server_cmd, args=server_args)
+    except Exception as exc:  # noqa: BLE001 - boot failures should read as a message, not a traceback
+        print(f"Error: could not boot or talk to the server ({type(exc).__name__}: {exc}).\n"
+              f"Command: {server_cmd} {' '.join(server_args)}\n"
+              "Check the command runs on its own and speaks MCP over stdio.", file=sys.stderr)
+        for note in getattr(exc, "__notes__", []):
+            print(note, file=sys.stderr)
+        return 2
+
+    if fmt == "json":
+        _emit_machine_report(json.dumps(result.as_dict(), indent=2), None)
+    else:
+        _status(
+            f"Live scan: {result.tools_scanned} tools, {result.probes_sent} probes, "
+            f"{len(result.findings)} PROVEN",
+        )
+        if not result.findings:
+            print("  No vulnerabilities proven.")
+        for f in result.findings:
+            for line in _format_live_finding(f):
+                print(line)
+        if result.findings:
+            print()
+
+    if fail_on:
+        threshold = _severity_value(fail_on)
+        if any(_severity_value(f.severity.upper()) >= threshold for f in result.findings):
+            return 1
+    return 0
+
+
 def main() -> None:
     args = sys.argv[1:]
 
     if not args or args[0] in ("-h", "--help", "help"):
+        _print_help()
+        sys.exit(0)
+
+    if args[0] in ("live", "diff-pkg") and any(a in ("-h", "--help") for a in args[1:]):
         _print_help()
         sys.exit(0)
 
@@ -1473,6 +1548,56 @@ def main() -> None:
         code = _run_source_scan(root_path, severity, fail_on, output, fmt, baseline, static_taint, verify,
                                  include_low_confidence)
         sys.exit(code)
+
+    elif args[0] == "diff-pkg":
+        dfmt = "text"
+        paths = []
+        rest_args = iter(args[1:])
+        for a in rest_args:
+            if a == "--format":
+                dfmt = next(rest_args, "text").lower()
+            elif not a.startswith("--"):
+                paths.append(a)
+        if len(paths) != 2:
+            print("Error: usage: mcp-safeguard diff-pkg <old-dir> <new-dir> [--format json]", file=sys.stderr)
+            sys.exit(2)
+        from mcp_safeguard.scanner.pkg_diff import run_diff_cli
+
+        sys.exit(run_diff_cli(paths[0], paths[1], dfmt))
+
+    elif args[0] == "live":
+        if any(a in ("-h", "--help") for a in args[1:]):
+            _print_help()
+            sys.exit(0)
+        # Everything after `--` is the server launch command; options before it.
+        fmt = "text"
+        fail_on = None
+        rest = args[1:]
+        server: list[str] = []
+        if "--" in rest:
+            idx = rest.index("--")
+            opts, server = rest[:idx], rest[idx + 1:]
+        else:
+            opts = rest
+        i = 0
+        while i < len(opts):
+            if opts[i] == "--format" and i + 1 < len(opts):
+                fmt = opts[i + 1].lower()
+                i += 2
+            elif opts[i] == "--fail-on" and i + 1 < len(opts):
+                fail_on = opts[i + 1].upper()
+                i += 2
+            elif not opts[i].startswith("--") and not server:
+                server = opts[i:]  # bare form: `live python server.py`
+                break
+            else:
+                print(f"Warning: unknown option {opts[i]}", file=sys.stderr)
+                i += 1
+        if not server:
+            print("Error: missing server command. Usage: mcp-safeguard live [--format json] "
+                  "[--fail-on HIGH] -- <command> [args...]", file=sys.stderr)
+            sys.exit(1)
+        sys.exit(_run_live(server[0], server[1:], fmt, fail_on))
 
     elif args[0] == "score":
         if len(args) < 2:
