@@ -1,22 +1,13 @@
 <!-- mcp-name: com.cognivators/mcp-safeguard -->
 <div align="center">
 
-# 🛡️ mcp-safeguard
+# mcp-safeguard
 
-**The security scanner for MCP servers.**
+**Boots your MCP server, attacks it, and reports only the bugs it can prove.**
 
-Detect prompt injection · credential leaks · exposed endpoints · tool poisoning
-
-Maintained by [Syed Anas Mohiuddin](https://cognivators.com/founder) at [Cognivators](https://cognivators.com). Public vulnerability record: [cognivators.com/research](https://cognivators.com/research)
-
-> 🔎 **Credited finder/analyst on 4 CVEs:** [CVE-2026-14540](https://www.cve.org/CVERecord?id=CVE-2026-14540) (Google MCP Toolbox SSRF, High) · [CVE-2026-125271](https://www.cve.org/CVERecord?id=CVE-2026-125271) (AWS API MCP denyList bypass, High) · [CVE-2026-116635](https://www.cve.org/CVERecord?id=CVE-2026-116635) (AWS Serverless MCP path traversal) · [CVE-2026-97228](https://www.cve.org/CVERecord?id=CVE-2026-97228) (Rapid7 Bulk Export MCP). Full record: [cognivators.com/advisories](https://cognivators.com/advisories).
+![mcp-safeguard live proving an SSRF in an MCP server](docs/launch/demo.gif)
 
 [![PyPI version](https://badge.fury.io/py/mcp-safeguard.svg)](https://pypi.org/project/mcp-safeguard/)
-[![4 CVEs](https://img.shields.io/badge/CVEs-4-critical)](https://cognivators.com/advisories)
-[![CVE-2026-14540](https://img.shields.io/badge/CVE--2026--14540-Google-critical)](https://www.cve.org/CVERecord?id=CVE-2026-14540)
-[![CVE-2026-125271](https://img.shields.io/badge/CVE--2026--125271-AWS-critical)](https://www.cve.org/CVERecord?id=CVE-2026-125271)
-[![CVE-2026-116635](https://img.shields.io/badge/CVE--2026--116635-AWS-orange)](https://www.cve.org/CVERecord?id=CVE-2026-116635)
-[![CVE-2026-97228](https://img.shields.io/badge/CVE--2026--97228-Rapid7-yellow)](https://www.cve.org/CVERecord?id=CVE-2026-97228)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20502474.svg)](https://doi.org/10.5281/zenodo.20502474)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -24,15 +15,28 @@ Maintained by [Syed Anas Mohiuddin](https://cognivators.com/founder) at [Cogniva
 [![GitLab](https://img.shields.io/badge/GitLab-repo-fc6d26?logo=gitlab)](https://gitlab.com/anasmohiuddinsyed/mcp-safeguard)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/SyedAnas01/mcp-safeguard/badge)](https://securityscorecards.dev/viewer/?uri=github.com/SyedAnas01/mcp-safeguard)
 
+</div>
+
 ```bash
-pip install mcp-safeguard
-mcp-safeguard scan your-config.json
+pipx install mcp-safeguard
+mcp-safeguard live -- python server.py      # boot the server, prove bugs (or: uvx mcp-safeguard live -- python server.py)
+mcp-safeguard scan-source ./your-server     # static pass over the source, noisier than live
 ```
+
+`live` calls every tool with probe payloads and reports a bug only when a deterministic oracle confirms it: SSRF through a local canary listener, command injection, path traversal, SQL injection, file write, template injection, XXE, deserialization and archive traversal. Each finding has a replayable call. No LLM is involved. A clean run means nothing was proven, not that the server is safe.
+
+- **Write-up:** [Six MCP servers that fetched whatever address they were handed](https://www.cognivators.com/research/mcp-server-ssrf), six fixed SSRF CVEs in MCP servers (Google, JPMorgan Chase, data.gouv.fr and others). Source in [docs/launch/class-writeup.md](docs/launch/class-writeup.md).
+- **Labs:** [labs/](labs/) has seven vulnerable MCP servers rebuilt from fixed CVEs. `live` proves 2 of the 7 today. The other 5 are the scoreboard it is being built against.
+- **New in 0.12.0:** the `live` command, the seven labs, rules SRC-047 to SRC-050 for the Zotero MCP dropper shape, `diff-pkg` to see what a new package version added, and RT-001 to RT-006 for repo files that run code when an agent or editor opens the repo. See [docs/launch/zotero-replay.md](docs/launch/zotero-replay.md).
+- **Record:** the maintainer is the credited finder of [CVE-2026-14540](https://www.cve.org/CVERecord?id=CVE-2026-14540) (Google MCP Toolbox, 8.0 High) and [CVE-2026-97228](https://www.cve.org/CVERecord?id=CVE-2026-97228) (Rapid7 Bulk Export MCP, 2.7 Low). More at [cognivators.com/advisories](https://www.cognivators.com/advisories).
+- **Black Hat Europe 2026 Arsenal:** mcp-safeguard was accepted as a tool demo.
+
+Maintained by [Syed Anas Mohiuddin](https://www.cognivators.com/founder) at [Cognivators](https://www.cognivators.com). Public record: [cognivators.com/research](https://www.cognivators.com/research).
 
 **CI (drop-in GitHub Action):**
 
 ```yaml
-- uses: SyedAnas01/mcp-safeguard@v0.11.0
+- uses: SyedAnas01/mcp-safeguard@v0.12.0
   with:
     mode: scan-source   # or: scan
     path: .
@@ -40,9 +44,7 @@ mcp-safeguard scan your-config.json
     format: sarif
 ```
 
-**pre-commit:** `rev: v0.11.0` · **Homebrew:** `brew tap SyedAnas01/mcp-safeguard && brew install mcp-safeguard`
-
-</div>
+**pre-commit:** `rev: v0.12.0` · **Homebrew:** `brew tap SyedAnas01/mcp-safeguard && brew install mcp-safeguard`
 
 ---
 
@@ -315,7 +317,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: SyedAnas01/mcp-safeguard@v0.11.0
+      - uses: SyedAnas01/mcp-safeguard@v0.12.0
         with:
           mode: scan-source          # or: scan (config JSON)
           path: .                    # or: mcp.json / claude_desktop_config.json
@@ -335,7 +337,7 @@ Every commit that touches an MCP config pulls PyPI via the hook:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/SyedAnas01/mcp-safeguard
-    rev: v0.11.0
+    rev: v0.12.0
     hooks:
       - id: mcp-safeguard
 ```
@@ -454,7 +456,7 @@ Detection rules across seven categories: prompt injection, credentials, tool poi
 | Tool Poisoning | 11 patterns (TP-001–011) | Side-effect exfil, external calls, safety overrides, hidden instruction tags, conceal-from-user directives, read-then-exfiltrate patterns |
 | SSRF Detection | 3 rules (SS-001–003) | URL params without allowlist/blocklist protection, blind URL fetch descriptors, redirect-following without revalidation |
 | OAuth Scope Risk | 7 rules (OAUTH-001–007) | Overly-broad/write/delete/sudo/offline_access/PII-exposing OAuth scopes |
-| Source Audit | 46 rules (SRC-001–046) | Credential re-applied across a cross-host redirect, read-only enforced by string check alone, credential attached to a caller-influenced host, unenforced auth flags, unowned resource IDs keying shared state, syntax-only destructive-query classifiers, client-trusted ownership fields, unescaped shell interpolation, unhardened credential file writes, SSRF TOCTOU, silently-dropped manifest entries, disabled TLS verification, unchecked OAuth redirect_uri before a redirect, inbound-token passthrough to an outbound request, a write-capability flag that gates tool listing but not tool execution, a header value used as an authorization identity with no authentication check, real path traversal via a joined-path containment check (including a runtime-selected/argparse-style transport value and Node's Sync-suffixed file APIs), broader (no-repo-signal-required) shell injection, unencoded URL query-string building, a network listener with no inbound authentication check anywhere in the file (verified against a real, still-live unauthenticated deployment covering 115 servers in one repo — the single most common real bug shape this campaign found), SQL/SoQL injection, unguarded outbound SSRF, missing resource-scope checks (BOLA), reflected XSS, loopback/Origin DNS-rebinding, OAuth scope without a role check, unredacted error/PII logging, plaintext credential persistence, CORS wildcard/disabled dev-server host checks, a credential passed as a URL query parameter on a GET request instead of a POST body, a session id from a client header reused with no ownership check (session hijacking), a caller-controlled simulate/dry-run flag as the sole gate before a signing/broadcast call, a state-changing FastAPI/Flask route with no authentication dependency anywhere in the file, a secret-shaped constant that falls back to a hardcoded non-empty string when its env var is unset, the MCP SDK's own DNS-rebinding protection explicitly disabled, dynamic code evaluation of a non-literal, caller-controlled argv elements passed to flag-sensitive binaries, security checks enforced only outside a local/dev mode, hardcoded default admin credentials, an OAuth proxy with no per-client consent check (confused deputy), an inbound bearer token reused upstream with no audience check, and (experimental) handle-ownership, tool-description rug-pull, MRTR requestState and public cacheScope hazards from the 2026-07-28 MCP spec. Also flags unguarded fetches of client-supplied auth metadata/JWKS URLs (SS-004). Scans the server's source tree, not a config file — see `scan-source` above |
+| Source Audit | 50 rules (SRC-001 to SRC-050) | Credential re-applied across a cross-host redirect, read-only enforced by string check alone, credential attached to a caller-influenced host, unenforced auth flags, unowned resource IDs keying shared state, syntax-only destructive-query classifiers, client-trusted ownership fields, unescaped shell interpolation, unhardened credential file writes, SSRF TOCTOU, silently-dropped manifest entries, disabled TLS verification, unchecked OAuth redirect_uri before a redirect, inbound-token passthrough to an outbound request, a write-capability flag that gates tool listing but not tool execution, a header value used as an authorization identity with no authentication check, real path traversal via a joined-path containment check (including a runtime-selected/argparse-style transport value and Node's Sync-suffixed file APIs), broader (no-repo-signal-required) shell injection, unencoded URL query-string building, a network listener with no inbound authentication check anywhere in the file (verified against a real, still-live unauthenticated deployment covering 115 servers in one repo — the single most common real bug shape this campaign found), SQL/SoQL injection, unguarded outbound SSRF, missing resource-scope checks (BOLA), reflected XSS, loopback/Origin DNS-rebinding, OAuth scope without a role check, unredacted error/PII logging, plaintext credential persistence, CORS wildcard/disabled dev-server host checks, a credential passed as a URL query parameter on a GET request instead of a POST body, a session id from a client header reused with no ownership check (session hijacking), a caller-controlled simulate/dry-run flag as the sole gate before a signing/broadcast call, a state-changing FastAPI/Flask route with no authentication dependency anywhere in the file, a secret-shaped constant that falls back to a hardcoded non-empty string when its env var is unset, the MCP SDK's own DNS-rebinding protection explicitly disabled, dynamic code evaluation of a non-literal, caller-controlled argv elements passed to flag-sensitive binaries, security checks enforced only outside a local/dev mode, hardcoded default admin credentials, an OAuth proxy with no per-client consent check (confused deputy), an inbound bearer token reused upstream with no audience check, and (experimental) handle-ownership, tool-description rug-pull, MRTR requestState and public cacheScope hazards from the 2026-07-28 MCP spec. Also flags unguarded fetches of client-supplied auth metadata/JWKS URLs (SS-004). SRC-047 to SRC-050 flag package code that fetches and runs a remote payload (stealth download-and-run, test-environment gating, base64 decoded into a shell, quarantine-attribute strip). Scans the server's source tree, not a config file — see `scan-source` above |
 
 ### Benchmarked against real, confirmed vulnerabilities — not just unit tests
 
@@ -570,7 +572,8 @@ Share your results — open a [Discussion](https://github.com/SyedAnas01/mcp-saf
 - **[IETF Internet-Draft](https://datatracker.ietf.org/doc/draft-mohiuddin-mcp-security-considerations/)** — draft-mohiuddin-mcp-security-considerations-00, security considerations for the Model Context Protocol
 - **OWASP MCP Top 10** — Open PR adding an SSRF prevention/detection recommended control ([PR #42](https://github.com/OWASP/www-project-mcp-top-10/pull/42), under review)
 
-### 🔒 Real-World Fixes Credited (4 CVEs + authored merges)
+### 🔒 Real-World Fixes Credited (CVE records + authored merges)
+- **SSRF in six MCP servers** (CWE-918, finder credit in each CVE record): Google [CVE-2026-14540](https://www.cve.org/CVERecord?id=CVE-2026-14540), JPMorgan Chase [CVE-2026-139902](https://www.cve.org/CVERecord?id=CVE-2026-139902), data.gouv.fr [CVE-2026-142159](https://www.cve.org/CVERecord?id=CVE-2026-142159), mcp-video-analyzer [CVE-2026-138033](https://www.cve.org/CVERecord?id=CVE-2026-138033), pdf-reader-mcp [CVE-2026-138030](https://www.cve.org/CVERecord?id=CVE-2026-138030), Wazuh-MCP-Server [CVE-2026-138029](https://www.cve.org/CVERecord?id=CVE-2026-138029)
 - **googleapis/mcp-toolbox** — SSRF via redirect chain (CWE-918) — [CVE-2026-14540](https://www.cve.org/CVERecord?id=CVE-2026-14540) · [PR #3448](https://github.com/googleapis/mcp-toolbox/pull/3448)
 - **aws/aws-api-mcp-server** — denyList/elicitList bypass — [CVE-2026-125271](https://www.cve.org/CVERecord?id=CVE-2026-125271) · [AWS bulletin 2026-176](https://aws.amazon.com/security/security-bulletins/2026-176-aws/)
 - **aws/aws-serverless-mcp-server** — path traversal — [CVE-2026-116635](https://www.cve.org/CVERecord?id=CVE-2026-116635) · [AWS bulletin 2026-164](https://aws.amazon.com/security/security-bulletins/2026-164-aws/)
@@ -599,7 +602,8 @@ Using mcp-safeguard in your pipeline, or found a real issue with it? We welcome 
 - [x] **v0.2** — Tool poisoning detection; CVSS scoring; JSON + Markdown output; batch scanning
 - [x] **v0.3** — SSRF detection module (SS-001–003); MCP server dog-fooding
 - [x] **v0.9** — GitHub Action (`@v0.9.6`) + SARIF upload; pre-commit hooks; Glama + OpenSSF Scorecard
-- [ ] **v0.4** — Scan over MCP stdio transport directly; VS Code extension
+- [x] **v0.12**: `live`, boot an MCP server over stdio and prove bugs with deterministic oracles
+- [ ] **v0.4**: VS Code extension
 - [ ] **v0.5** — AI-assisted remediation (Claude generates fixes); SBOM for tool supply chain
 - [ ] **v1.0** — SOC2/compliance report templates; MCP registry bulk scanning
 

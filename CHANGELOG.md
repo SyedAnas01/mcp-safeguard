@@ -2,6 +2,23 @@
 
 All notable changes to mcp-safeguard are documented here.
 
+## [0.12.0] - 2026-12-18
+
+### Added
+- **`mcp-safeguard live`: boot-and-prove layer** (`scanner/live/`). Starts the target MCP server over stdio, calls every tool with schema-aware payloads, and reports a finding only when a deterministic oracle fires (an out-of-band callback, a unique marker in the output, a file or signature that should not be readable). Every proven finding carries a replayable PoC. No model judgment is involved. Usage: `mcp-safeguard live [--format json] [--fail-on LEVEL] -- <server command>`.
+  - Bug classes proven: SSRF, redirect-following SSRF, token egress, command injection, path traversal, arbitrary file write, SQL injection (DB-specific error strings), server-side template injection, XXE, insecure deserialization (YAML and pickle RCE), archive-extraction traversal (zip-slip and tar-slip), jku/JWT key trust (forged RS256 token with an attacker-hosted JWKS), tool poisoning (full-schema directive scan plus cross-tool reassembly), resource poisoning (directives served through the MCP resource surface), and annotation mislabel (a tool marked read-only that changes state), plus stateful classes: stored injection, stored SSRF and secret disclosure.
+  - A stateful pass reuses ids and values returned by one tool as input to the others, to reach second-step bugs.
+  - Stage 5 loader imports package targets with package context.
+- **labs/**: seven deliberately vulnerable MCP servers, each re-implementing the code shape of a fixed, public CVE, with exploits and a `verify.sh` that records what `live` proves and what it misses (`live` proves 2 of 7 and misses 5; each miss is listed with the reason).
+- **SRC-047..SRC-050** (`scanner/supply_chain.py`): package code that stages and runs a remote payload, modeled on the zotero-mcp-server 0.18.1 hijack (2026-12-10). SRC-047 download plus run with evasion traits (TLS off, quarantine strip, hidden window, base64-to-shell); SRC-048 process launch or download gated on `PYTEST_CURRENT_TEST`; SRC-049 base64 script decoded into a shell (long base64 literals are decoded and checked); SRC-050 macOS quarantine attribute stripped or TLS disabled on a shell download. Tested on a defanged synthetic fixture (`tests/fixtures/supply_chain/`), not the real payload. Before this change only SRC-019 (MEDIUM, shell interpolation) fired on that shape.
+- **RT-001..RT-006** (`scanner/repo_triggers.py`): repo-open trigger files, modeled on the V.A.P.E case in the OX Security Shai-Hulud write-up. RT-001 Claude Code hooks that fetch, decode or read secrets; RT-002 VS Code `runOn: folderOpen` tasks and devcontainer lifecycle commands; RT-003 repo-level MCP server entries (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) that run fetch-and-run, encoded or remote-script commands; RT-004 CLAUDE.md / AGENTS.md / SKILL.md / rules files that pipe installers to a shell, hide actions from the user, or tell the agent to follow a URL; RT-005 repo settings that auto-approve project MCP servers, redirect `ANTHROPIC_BASE_URL`, or allow all shell; RT-006 package.json lifecycle scripts that fetch or decode code. Runs inside `scan-source` and `scan <repo-dir>`.
+- `mcp-safeguard scan <dir>` now accepts a repo directory (runs the source and repo-trigger rules).
+- `mcp-safeguard diff-pkg <old-dir> <new-dir>`: reports install hooks, risky process/network lines and rule findings that the new release added over the old one.
+
+### Fixed
+- Live layer: the booted target server inherited the caller's working directory, so probes that write caller-chosen relative paths left files named after payloads (`; echo SGCMD.. #`, `' OR '1'='1`, `sg_probe`) in the current directory. Each live run now starts the server in a temporary directory that is removed on exit; relative script paths in the command are made absolute first.
+- Two lint errors (import order) in `scanner/live/`.
+
 ## [0.11.0] - 2026-11-24
 
 Merges the research line (v30 / RC2) into the released scanner and keeps the 0.10.2 precision work.

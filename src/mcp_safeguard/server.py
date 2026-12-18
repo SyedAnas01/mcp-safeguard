@@ -1035,6 +1035,7 @@ async def get_rules_resource() -> str:
     )
     from mcp_safeguard.scanner.endpoint_scanner import _DANGEROUS_PORTS, _SENSITIVE_PATHS
     from mcp_safeguard.scanner.prompt_injection import _INJECTION_PATTERNS, _SCHEMA_RISK_PATTERNS
+    from mcp_safeguard.scanner.repo_triggers import RULE_IDS as _REPO_TRIGGER_RULE_IDS
     from mcp_safeguard.scanner.source_scanner import RULE_IDS as _SOURCE_RULE_IDS
     from mcp_safeguard.scanner.ssrf_scanner import RULE_IDS as _SSRF_RULE_IDS
     from mcp_safeguard.scanner.tool_analyzer import _POISONING_PATTERNS
@@ -1074,6 +1075,7 @@ async def get_rules_resource() -> str:
         ],
         "ssrf": [{"rule_id": r[0], "title": r[1]} for r in _SSRF_RULE_IDS],
         "source_audit": [{"rule_id": r[0], "title": r[1]} for r in _SOURCE_RULE_IDS],
+        "repo_triggers": [{"rule_id": r[0], "title": r[1]} for r in _REPO_TRIGGER_RULE_IDS],
     }
     # This resource previously omitted the ssrf and source_audit categories
     # entirely, so total_rules undercounted by 20 (3 SSRF + 17 source-audit)

@@ -269,6 +269,10 @@ RULE_IDS: list[tuple[str, str]] = [
     ("SRC-044", "[experimental] requestState read with no integrity verification (HMAC/AEAD/verify)"),
     ("SRC-045", "[experimental] cacheScope public with ttl>0 in a file that reads per-user/auth context"),
     ("SRC-046", "OAuth proxy forwards to upstream authorize with static client_id + DCR and no per-client consent check"),
+    ("SRC-047", "Remote payload downloaded and executed with stealth traits (hidden window, TLS off, quarantine strip)"),
+    ("SRC-048", "Process launch or download gated on a test/sandbox environment check"),
+    ("SRC-049", "Base64-encoded script decoded into a shell"),
+    ("SRC-050", "macOS quarantine attribute stripped, or TLS verification disabled on a shell download"),
 ]
 
 
@@ -1742,6 +1746,7 @@ def _spec_detectors():
         mrtr_request_state,
         oauth_confused_deputy,
         state_handle_ownership,
+        supply_chain,
         token_passthrough,
         tool_description_mutation,
     )
@@ -1763,6 +1768,7 @@ def _spec_detectors():
         lambda r, t, s: tool_description_mutation.scan_text(r, t),
         lambda r, t, s: mrtr_request_state.scan_text(r, t, s),
         lambda r, t, s: cache_scope_public.scan_text(r, t),
+        lambda r, t, s: supply_chain.scan_text(r, t, s),
         _ssrf,
     ]
 
@@ -3364,6 +3370,12 @@ def scan_source_tree(root: str | Path) -> list[SourceFinding]:
             if not _is_suppressed(source_lines, line_no, ff.rule_id):
                 findings.append(ff)
 
+    # RT-001..RT-006: repo-open trigger files (.claude/settings.json hooks,
+    # .vscode/tasks.json folderOpen, repo MCP configs, agent instruction files).
+    # Lazy import: the module imports SourceFinding from this one.
+    from .repo_triggers import scan_repo_triggers
+
+    findings.extend(scan_repo_triggers(root))
     return findings
 
 

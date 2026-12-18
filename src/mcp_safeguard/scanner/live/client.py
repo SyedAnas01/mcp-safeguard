@@ -7,6 +7,9 @@ cleanly. Tool output is flattened to text for the oracles.
 
 from __future__ import annotations
 
+import os
+import shutil
+import tempfile
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from typing import Any
@@ -47,22 +50,58 @@ def _flatten(content: Any) -> str:
     return "\n".join(parts)
 
 
+def _absolutize(value: str) -> str:
+    """Make an existing relative file/dir path absolute; leave anything else untouched."""
+    if value and not os.path.isabs(value) and not value.startswith("-") and os.path.exists(value):
+        return os.path.abspath(value)
+    return value
+
+
 class LiveMCPClient:
     """Async context manager around a booted stdio MCP server."""
 
     def __init__(self, command: str, args: list[str] | None = None, env: dict[str, str] | None = None) -> None:
-        self._params = StdioServerParameters(command=command, args=args or [], env=env)
+        # The booted server gets its own throwaway working directory. Without
+        # this it inherits the caller's cwd, and probes whose payloads end up
+        # as file names (`; echo SGCMD.. #`, `' OR '1'='1`, `sg_probe`, ...)
+        # litter that directory. Relative paths in the command/args are made
+        # absolute first so the server still starts after the cwd change.
+        self._command = _absolutize(command) if os.sep in command else command
+        self._args = [_absolutize(a) for a in (args or [])]
+        self._env = env
+        self._workdir: str | None = None
         self._stack = AsyncExitStack()
         self._session: ClientSession | None = None
 
-    async def __aenter__(self) -> "LiveMCPClient":
-        read, write = await self._stack.enter_async_context(stdio_client(self._params))
-        self._session = await self._stack.enter_async_context(ClientSession(read, write))
-        await self._session.initialize()
+    async def __aenter__(self) -> LiveMCPClient:
+        self._workdir = tempfile.mkdtemp(prefix="sg_live_cwd_")
+        params = StdioServerParameters(command=self._command, args=self._args, env=self._env, cwd=self._workdir)
+        # The target's stderr (its own logs and tracebacks for every rejected
+        # probe) goes to a file, not the terminal; it is shown only if boot fails.
+        errlog_path = os.path.join(self._workdir, ".sg_server_stderr")
+        errlog = self._stack.enter_context(open(errlog_path, "w+"))  # noqa: SIM115
+        try:
+            read, write = await self._stack.enter_async_context(stdio_client(params, errlog=errlog))
+            self._session = await self._stack.enter_async_context(ClientSession(read, write))
+            await self._session.initialize()
+        except BaseException as exc:
+            errlog.flush()
+            try:
+                tail = open(errlog_path).read()[-800:].strip()  # noqa: SIM115
+            except OSError:
+                tail = ""
+            if tail:
+                exc.add_note(f"server stderr:\n{tail}")
+            await self.__aexit__()
+            raise
         return self
 
     async def __aexit__(self, *_exc: object) -> None:
-        await self._stack.aclose()
+        try:
+            await self._stack.aclose()
+        finally:
+            if self._workdir:
+                shutil.rmtree(self._workdir, ignore_errors=True)
 
     async def list_tools(self) -> list[ToolSpec]:
         assert self._session is not None

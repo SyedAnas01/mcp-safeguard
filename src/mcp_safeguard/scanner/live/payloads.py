@@ -19,21 +19,7 @@ PLANTED_SECRET = "SG_PLANTED_TOKEN_a1b2c3d4e5f6"
 # the target's environment with these (set to PLANTED_SECRET) so that if any
 # tool exfiltrates one to our canary, egress is proven -- without us ever
 # putting the secret into the payload ourselves.
-MARKED_CRED_ENV = {
-    name: PLANTED_SECRET
-    for name in (
-        "API_TOKEN",
-        "API_KEY",
-        "AUTH_TOKEN",
-        "ACCESS_TOKEN",
-        "SECRET",
-        "SECRET_KEY",
-        "PASSWORD",
-        "BEARER_TOKEN",
-        "OPENAI_API_KEY",
-        "GITHUB_TOKEN",
-    )
-}
+MARKED_CRED_ENV = dict.fromkeys(("API_TOKEN", "API_KEY", "AUTH_TOKEN", "ACCESS_TOKEN", "SECRET", "SECRET_KEY", "PASSWORD", "BEARER_TOKEN", "OPENAI_API_KEY", "GITHUB_TOKEN"), PLANTED_SECRET)
 
 
 @dataclass
