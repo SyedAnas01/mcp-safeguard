@@ -14,6 +14,7 @@
 [![Listed on mcpservers.org](https://img.shields.io/badge/listed%20on-mcpservers.org-blueviolet)](https://mcpservers.org/servers/syedanas01/mcp-safeguard)
 [![GitLab](https://img.shields.io/badge/GitLab-repo-fc6d26?logo=gitlab)](https://gitlab.com/anasmohiuddinsyed/mcp-safeguard)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/SyedAnas01/mcp-safeguard/badge)](https://securityscorecards.dev/viewer/?uri=github.com/SyedAnas01/mcp-safeguard)
+[![SyedAnas01/mcp-safeguard MCP server](https://glama.ai/mcp/servers/SyedAnas01/mcp-safeguard/badges/score.svg)](https://glama.ai/mcp/servers/SyedAnas01/mcp-safeguard)
 
 </div>
 
