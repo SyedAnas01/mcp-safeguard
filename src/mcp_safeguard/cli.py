@@ -1210,6 +1210,7 @@ def _print_help() -> None:
         USAGE:
             mcp-safeguard check [config.json ...] [--offline] [--ioc LIST] [--format json]
             mcp-safeguard check -- <server command>   (before you add a server)
+            mcp-safeguard intercept                   (Docker MCP Gateway after:exec interceptor)
             mcp-safeguard scan <config.json> [OPTIONS]
             mcp-safeguard scan-source <repo-dir> [OPTIONS]
             mcp-safeguard diff-pkg <old-dir> <new-dir> [--format json]
@@ -1625,6 +1626,10 @@ def main() -> None:
 
     elif args[0] == "check":
         sys.exit(_run_check(args[1:]))
+    elif args[0] == "intercept":
+        from mcp_safeguard.intercept import run as run_intercept
+
+        sys.exit(run_intercept())
     elif args[0] == "live":
         if any(a in ("-h", "--help") for a in args[1:]):
             _print_help()

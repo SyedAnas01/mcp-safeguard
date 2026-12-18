@@ -87,6 +87,16 @@ mcp-safeguard check --ioc npm:some-package@1.2.3,pypi:other-package
 
 Lookups go to api.osv.dev, registry.npmjs.org and pypi.org with package names and versions only. `--offline` skips them.
 
+**Docker MCP Gateway:** block tool output that tries to give your assistant new instructions:
+
+```bash
+docker mcp gateway run --interceptor 'after:exec:uvx mcp-safeguard intercept'
+```
+
+Details in [`examples/docker-mcp-gateway`](examples/docker-mcp-gateway/).
+
+**Results for the 100 most downloaded MCP servers** are at [cognivators.com/mcp/safe](https://www.cognivators.com/mcp/safe), each with a README badge for maintainers.
+
 ---
 
 ## 30-Second Demo
