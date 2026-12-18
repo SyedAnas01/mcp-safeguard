@@ -2,6 +2,11 @@
 
 All notable changes to mcp-safeguard are documented here.
 
+## [0.14.0] - 2026-12-18
+
+### Added
+- **`mcp-safeguard intercept`**: `after:exec` interceptor for the Docker MCP Gateway. Reads the tool result on stdin and replaces it with an error when it carries an instruction-override, constraint-bypass, hidden-instruction-tag or system-prompt-exfiltration pattern; other matches are logged to stderr. No network calls, always exits 0. Setup in `examples/docker-mcp-gateway/`.
+
 ## [0.13.1] - 2026-12-18
 
 ### Fixed
