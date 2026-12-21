@@ -2,6 +2,13 @@
 
 All notable changes to mcp-safeguard are documented here.
 
+## [0.14.1] - 2026-12-21
+
+### Changed
+- Package description and keywords now say what the tool does: check an MCP server for malicious packages before install, scan source for prompt injection, tool poisoning and SSRF, and prove bugs by booting the server.
+- README quickstart leads with `check`, the pre-install lookup.
+- Removed three internal status notes from the repository root.
+
 ## [0.14.0] - 2026-12-18
 
 ### Added
@@ -242,7 +249,6 @@ through 0.9.0 plus both fixes above.
 Verified with the supplied repro scripts against the real pre-fix and post-fix code (both bugs
 confirmed exploitable before, both fail to reproduce after) and the full test suite: 250 passed
 (up from 240), 6 new tests for `resolve_pinned_ip()`, 4 new tests for resource auth. Ruff clean.
-Full technical writeup: `SECURITY_FIXES_TAIG_2026-09-06.md`.
 
 ## [0.9.0] - 2026-09-03
 

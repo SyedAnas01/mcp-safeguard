@@ -4,17 +4,25 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp-safeguard"
-version = "0.14.0"
-description = "Security scanner for MCP servers — detect prompt injection, credential leaks, exposed endpoints, tool poisoning, and source-level credential-handling flaws"
+version = "0.14.1"
+description = "MCP security scanner. Checks an MCP server for known malicious packages before you install it, scans source for prompt injection, tool poisoning, credential exposure and SSRF, and boots the server to prove the bugs."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Syed Anas Mohiuddin", email = "anasmohiuddinsyed@gmail.com" }]
 maintainers = [{ name = "Syed Anas Mohiuddin", email = "anasmohiuddinsyed@gmail.com" }]
 keywords = [
     "mcp",
-    "security",
+    "mcp-security",
+    "mcp-scanner",
+    "mcp-server",
+    "security-scanner",
+    "vulnerability-scanner",
+    "supply-chain-security",
+    "malicious-package",
     "ai-security",
     "prompt-injection",
+    "tool-poisoning",
+    "ssrf",
     "model-context-protocol",
     "llm-security",
     "ai-agents",
