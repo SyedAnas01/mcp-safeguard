@@ -10,9 +10,9 @@ if [ "$mode" = "claude-pretool" ]; then
     *) exit 0 ;;
   esac
 fi
+# Uses only a copy of mcp-safeguard that the user installed (pipx install mcp-safeguard
+# or uv tool install mcp-safeguard). It never downloads or runs a package on its own.
 if command -v mcp-safeguard >/dev/null 2>&1; then
   printf '%s' "$input" | mcp-safeguard check --hook "$mode" 2>/dev/null
-elif command -v uvx >/dev/null 2>&1; then
-  printf '%s' "$input" | uvx --quiet --from 'mcp-safeguard==0.13.0' mcp-safeguard check --hook "$mode" 2>/dev/null
 fi
 exit 0
