@@ -1,0 +1,12 @@
+{
+  "name": "mcp-safeguard-cli",
+  "version": "0.14.0",
+  "description": "npx wrapper for mcp-safeguard, the MCP security scanner. Check an MCP server before you add it: npx mcp-safeguard-cli check -- npx -y some-mcp-server@1.2.3",
+  "bin": { "mcp-safeguard": "bin/mcp-safeguard.js", "mcp-safeguard-cli": "bin/mcp-safeguard.js" },
+  "files": ["bin", "README.md"],
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/SyedAnas01/mcp-safeguard.git", "directory": "npm" },
+  "homepage": "https://github.com/SyedAnas01/mcp-safeguard#readme",
+  "keywords": ["mcp", "security", "scanner", "model-context-protocol", "prompt-injection", "supply-chain"]
+}
