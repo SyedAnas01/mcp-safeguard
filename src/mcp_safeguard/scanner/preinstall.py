@@ -463,9 +463,16 @@ def parse_ioc(spec: str) -> list[tuple[str | None, str, str | None]]:
     return out
 
 
+# Set by check(): why the OSV lookup did not run, so "OK" is not read as "known-good".
+lookup_note: str | None = None
+
+
 def check(servers: list[Server], *, offline: bool = False,
           ioc: list[tuple[str | None, str, str | None]] | None = None) -> list[Finding]:
     from mcp_safeguard.scanner.credential_scanner import scan_for_credentials
+
+    global lookup_note
+    lookup_note = None
 
     findings: list[Finding] = []
 
@@ -525,9 +532,16 @@ def check(servers: list[Server], *, offline: bool = False,
             if pkg.ecosystem in ("npm", "PyPI"):
                 resolved.append((s, pkg, pkg.version or latest))
 
-    if not offline:
+    if offline:
+        lookup_note = ("Lookups skipped (--offline). OK here means only the local checks "
+                       "passed; known-malicious and advisory data were not consulted.")
+    else:
         keys = [(p.ecosystem, p.name, v) for _, p, v in resolved if v]
-        osv = osv_lookup(sorted(set(keys))) or {}
+        osv_res = osv_lookup(sorted(set(keys)))
+        if osv_res is None:
+            lookup_note = ("The OSV lookup failed (network?). OK here means only the local "
+                           "checks passed; known-malicious and advisory data were not consulted.")
+        osv = osv_res or {}
         for s, p, v in resolved:
             ids = osv.get((p.ecosystem, p.name, v or ""), [])
             mal = [i for i in ids if i.startswith("MAL-")]
@@ -578,12 +592,15 @@ def render_text(servers: list[Server], findings: list[Finding], min_sev: str = "
     if not servers:
         lines.append("  no MCP servers found in Claude Code, Claude Desktop, Cursor, VS Code,"
                      " Windsurf, Gemini CLI or Codex configs")
+    elif lookup_note:
+        lines.append(f"  NOTE: {lookup_note}")
     return "\n".join(lines)
 
 
 def to_json(servers: list[Server], findings: list[Finding]) -> str:
     return json.dumps({"servers": [asdict(s) | {"env": sorted(s.env)} for s in servers],
-                       "findings": [asdict(f) for f in findings]}, indent=2)
+                       "findings": [asdict(f) for f in findings],
+                       "lookup_note": lookup_note}, indent=2)
 
 
 # ---- hooks

@@ -2,6 +2,11 @@
 
 All notable changes to mcp-safeguard are documented here.
 
+## [0.14.2] - 2026-12-21
+
+### Fixed
+- `check` printed `OK` for a package it had not looked up: with `--offline`, or when the OSV request failed, a known-malicious version (for example `postmark-mcp@1.0.16`) showed `OK` with no warning. The output now ends with a NOTE saying the lookup was skipped or failed, and `--format json` carries it as `lookup_note`.
+
 ## [0.14.1] - 2026-12-21
 
 ### Changed
