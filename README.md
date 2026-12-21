@@ -70,6 +70,8 @@ Reads the MCP configs of Claude Code, Claude Desktop, Cursor, VS Code, Windsurf,
 
 Check a server before you add it: `mcp-safeguard check -- npx -y some-mcp-server@1.2.3`
 
+No Python set up? `npx mcp-safeguard-cli check -- npx -y some-mcp-server@1.2.3` runs the same check through `uvx`.
+
 **When a bad package hits the news,** check every config on the machine in one line, before OSV has an entry:
 
 ```bash
