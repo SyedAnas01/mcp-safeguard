@@ -105,7 +105,7 @@ async def test_scan_endpoints_localhost_no_ssrf_block():
 
 class TestScanEndpointsDoesNotReopenDNSRebindingTOCTOU:
     """A separate agent fixing Taig Mac Carthy's DNS-rebinding report on
-    scan_mcp_server (2026-09-06, see SECURITY_FIXES_TAIG_2026-09-06.md)
+    scan_mcp_server (2026-09-06)
     flagged scan_endpoints() as having the exact same shape:
     _resolves_to_unsafe_ip(host) validated the hostname once, then
     _port_open()'s socket.create_connection((host, port)) and the httpx

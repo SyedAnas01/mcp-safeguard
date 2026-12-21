@@ -19,6 +19,7 @@
 </div>
 
 ```bash
+uvx mcp-safeguard check -- npx -y some-mcp-server@1.2.3   # before you install: known malicious packages and advisories
 pipx install mcp-safeguard
 mcp-safeguard live -- python server.py      # boot the server, prove bugs (or: uvx mcp-safeguard live -- python server.py)
 mcp-safeguard scan-source ./your-server     # static pass over the source, noisier than live
