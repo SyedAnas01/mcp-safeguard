@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp-safeguard"
-version = "0.14.1"
+version = "0.14.2"
 description = "MCP security scanner. Checks an MCP server for known malicious packages before you install it, scans source for prompt injection, tool poisoning, credential exposure and SSRF, and boots the server to prove the bugs."
 readme = "README.md"
 license = { text = "MIT" }

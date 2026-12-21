@@ -110,6 +110,27 @@ def test_discover_reads_all_clients(tmp_path):
     assert names == {"a", "b", "c", "d", "e"}
 
 
+def test_offline_output_says_lookups_were_skipped():
+    servers = srv("npx -y postmark-mcp@1.0.16")
+    findings = pi.check(servers, offline=True)
+    out = pi.render_text(servers, findings)
+    assert "OK" in out and "NOTE: Lookups skipped (--offline)" in out
+    assert json.loads(pi.to_json(servers, findings))["lookup_note"]
+
+
+def test_failed_osv_lookup_is_not_reported_as_clean(monkeypatch):
+    monkeypatch.setattr(pi, "osv_lookup", lambda keys: None)
+    servers = srv("npx -y postmark-mcp@1.0.16")
+    out = pi.render_text(servers, pi.check(servers))
+    assert "NOTE: The OSV lookup failed" in out
+
+
+def test_successful_lookup_has_no_note():
+    servers = srv("npx -y postmark-mcp@1.0.16")
+    out = pi.render_text(servers, pi.check(servers))
+    assert "NOTE:" not in out and "CHK-001" in out
+
+
 def run_hook(fn, payload, monkeypatch, capsys):
     monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
     code = fn()
