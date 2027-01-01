@@ -38,7 +38,7 @@ Maintained by [Syed Anas Mohiuddin](https://www.cognivators.com/founder) at [Cog
 **CI (drop-in GitHub Action):**
 
 ```yaml
-- uses: SyedAnas01/mcp-safeguard@v0.12.0
+- uses: SyedAnas01/mcp-safeguard@v0.14.2
   with:
     mode: scan-source   # or: scan
     path: .
@@ -46,7 +46,7 @@ Maintained by [Syed Anas Mohiuddin](https://www.cognivators.com/founder) at [Cog
     format: sarif
 ```
 
-**pre-commit:** `rev: v0.13.0` · **Homebrew:** `brew tap SyedAnas01/mcp-safeguard && brew install mcp-safeguard`
+**pre-commit:** `rev: v0.14.2` · **Homebrew:** `brew tap SyedAnas01/mcp-safeguard && brew install mcp-safeguard`
 
 ---
 
@@ -368,7 +368,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: SyedAnas01/mcp-safeguard@v0.12.0
+      - uses: SyedAnas01/mcp-safeguard@v0.14.2
         with:
           mode: scan-source          # or: scan (config JSON)
           path: .                    # or: mcp.json / claude_desktop_config.json
@@ -378,7 +378,7 @@ jobs:
           # continue-on-error: 'true'  # soft gate while tuning
 ```
 
-Marketplace: [mcp-safeguard Action](https://github.com/marketplace/actions/mcp-safeguard) · tag `@v0.9.6`
+Marketplace: [mcp-safeguard Action](https://github.com/marketplace/actions/mcp-safeguard) · tag `@v0.14.2`
 
 ### pre-commit (second install vector)
 
@@ -388,7 +388,7 @@ Every commit that touches an MCP config pulls PyPI via the hook:
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/SyedAnas01/mcp-safeguard
-    rev: v0.12.0
+    rev: v0.14.2
     hooks:
       - id: mcp-safeguard
 ```
