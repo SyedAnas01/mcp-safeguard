@@ -2,7 +2,7 @@
 // Runs the Python package `mcp-safeguard` from npm. Tries uvx, then pipx, then an installed copy.
 const { spawnSync } = require("node:child_process");
 
-const PINNED = "0.14.0";
+const PINNED = "0.14.2";
 const args = process.argv.slice(2);
 
 const runners = [
